@@ -1,0 +1,10 @@
+{
+  "name": "Caliber — Technical Interview Studio",
+  "description": "Mock technical interview studio with real-time AI rubric feedback across Java & Spring (Basic to Advanced), System Design, Algorithms, DevOps, and AWS.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

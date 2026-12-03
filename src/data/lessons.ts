@@ -1,0 +1,941 @@
+import type { DifficultyLevel, TrackId } from "../types/interview";
+
+export interface LessonSection {
+  heading: string;
+  body: string;
+  code?: {
+    language: string;
+    snippet: string;
+  };
+}
+
+export interface LessonQuizItem {
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface Lesson {
+  id: string;
+  track: TrackId;
+  level: DifficultyLevel;
+  order: number;
+  title: string;
+  subtitle: string;
+  readMinutes: number;
+  summary: string;
+  keyTakeaways: string[];
+  sections: LessonSection[];
+  interviewPitfalls: string[];
+  quickCheck: LessonQuizItem[];
+  linkedQuestionId: string;
+}
+
+export const LESSONS: Lesson[] = [
+  // ===================== JAVA & SPRING (BASIC -> ADVANCED) =====================
+  {
+    id: "lesson-js-basic-jvm-hashmap",
+    track: "java-spring",
+    level: "basic",
+    order: 1,
+    title: "JVM Memory Model, String Pool & HashMap Internals",
+    subtitle: "Foundations of memory allocation, pass-by-value semantics, and hashing",
+    readMinutes: 7,
+    summary:
+      "Before tackling concurrency or Spring internals, interviewers verify your mental model of Stack vs Heap memory, String immutability, and how HashMap resolves hash collisions in O(1) amortized time.",
+    keyTakeaways: [
+      "Java is strictly pass-by-value: for objects, the reference value is copied onto the callee's stack frame.",
+      "HashMap hashes keys via (h = key.hashCode()) ^ (h >>> 16) and maps to buckets with (n - 1) & hash.",
+      "In Java 8+, a bucket linked list treeifies into a Red-Black Tree when bin length >= 8 and table capacity >= 64.",
+      "Mutating a field used inside hashCode() after insertion strands the entry in the wrong bucket.",
+    ],
+    sections: [
+      {
+        heading: "1. Stack Frames, Heap & String Pool",
+        body: "Each thread owns a private JVM Stack storing local primitives and object references. All object instances live on the shared Heap. String literals are interned in the Heap's String Constant Pool, which makes String immutability essential for thread safety and hash caching.",
+      },
+      {
+        heading: "2. The equals() and hashCode() Contract",
+        body: "If two objects are equal via equals(), they MUST produce the exact same hashCode(). The reverse is not required—distinct objects may collide in the same bucket and are distinguished via equals(). Using Java records or final immutable fields guarantees keys never drift after insertion.",
+        code: {
+          language: "java",
+          snippet: `public record AccountKey(String tenantId, long accountId) {\n  // Records automatically generate final fields, equals(), and hashCode()\n}\n\n// Avoid O(n^2) String allocations inside loops:\nStringBuilder sb = new StringBuilder();\nfor (String token : tokens) {\n  sb.append(token).append(',');\n}`,
+        },
+      },
+    ],
+    interviewPitfalls: [
+      "Claiming Java passes objects 'by reference'—reassigning a parameter inside a method never changes the caller's variable.",
+      "Forgetting that HashMap resizes (doubles capacity and rehashes all entries) when size > capacity * 0.75.",
+      "Overriding equals() using mutable JPA @Id fields that start as null before persist().",
+    ],
+    quickCheck: [
+      {
+        question:
+          "What happens in Java 8+ when 9 distinct keys hash to the same HashMap bucket and table capacity is 64?",
+        options: [
+          "HashMap throws a HashCollisionException",
+          "The bucket converts from a linked list into a balanced Red-Black Tree",
+          "The map immediately drops the oldest entry",
+          "Keys are moved into a ConcurrentSkipListMap",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Once a bucket reaches TREEIFY_THRESHOLD (8) and table size >= MIN_TREEIFY_CAPACITY (64), HashMap converts the chain into a Red-Black Tree so worst-case lookup improves from O(n) to O(log n).",
+      },
+      {
+        question:
+          "Why does overriding equals() without overriding hashCode() break HashMap.get()?",
+        options: [
+          "The JVM refuses to compile the class",
+          "Two logically equal keys produce different default identity hash codes and land in different buckets",
+          "equals() is never called by HashMap",
+          "HashMap locks the bucket permanently",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Object.hashCode() defaults to an identity-based value, so a lookup key equal to an inserted key will compute a different bucket index and return null.",
+      },
+    ],
+    linkedQuestionId: "js-basic-hashmap",
+  },
+  {
+    id: "lesson-js-basic-spring-ioc",
+    track: "java-spring",
+    level: "basic",
+    order: 2,
+    title: "Spring IoC Container, Bean Lifecycle & Clean REST APIs",
+    subtitle: "Dependency injection patterns, bean scopes, and @RestControllerAdvice",
+    readMinutes: 7,
+    summary:
+      "The Spring ApplicationContext manages object instantiation, dependency wiring, proxy wrapping, and teardown. Understanding bean scopes and clean API error boundaries separates real Spring engineers from annotation memorizers.",
+    keyTakeaways: [
+      "Constructor injection enforces required dependencies, allows final fields, and makes unit testing trivial without Spring.",
+      "Spring beans default to Singleton scope per ApplicationContext—never store per-request mutable state on a Singleton.",
+      "Injecting a Prototype bean directly into a Singleton creates only ONE prototype instance at startup; use ObjectProvider<T> or @Lookup instead.",
+      "Separate API DTOs from JPA Entities and centralize error mapping with @RestControllerAdvice + RFC 7807 ProblemDetail.",
+    ],
+    sections: [
+      {
+        heading: "1. Bean Lifecycle Phases",
+        body: "Spring scans and registers BeanDefinitions -> instantiates the bean -> populates dependencies -> invokes BeanPostProcessors (before init) -> runs @PostConstruct / InitializingBean -> invokes BeanPostProcessors (after init, where AOP proxies are wrapped!) -> serves traffic -> calls @PreDestroy on shutdown.",
+      },
+      {
+        heading: "2. Constructor Injection & Prototype Resolution",
+        body: "Always inject collaborators via constructor. When a singleton genuinely needs a fresh prototype instance per call, inject ObjectProvider<T> instead of the bean directly.",
+        code: {
+          language: "java",
+          snippet: `@Service\npublic class ReportService {\n  private final InvoiceRepository repo;\n  private final ObjectProvider<ExportContext> contextProvider;\n\n  public ReportService(InvoiceRepository repo, ObjectProvider<ExportContext> contextProvider) {\n    this.repo = repo;\n    this.contextProvider = contextProvider;\n  }\n\n  public byte[] export(Long id) {\n    ExportContext fresh = contextProvider.getObject();\n    return fresh.render(repo.findById(id).orElseThrow());\n  }\n}`,
+        },
+      },
+    ],
+    interviewPitfalls: [
+      "Using @Autowired on private fields—hides circular dependencies and forces reflection in tests.",
+      "Returning JPA entities directly from @RestController, accidentally triggering lazy-loading serialization failures or leaking sensitive columns.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "If a Singleton service injects a Prototype bean directly via its constructor, how many Prototype instances are created across 100 HTTP requests?",
+        options: [
+          "100 instances (one per request)",
+          "1 instance (created once when the Singleton is wired)",
+          "0 instances (Spring throws ScopeMismatchException)",
+          "One per thread in Tomcat",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Dependency injection happens once when the Singleton is constructed. To get a fresh prototype per call, inject ObjectProvider<T> or use scoped proxies.",
+      },
+    ],
+    linkedQuestionId: "js-basic-ioc",
+  },
+  {
+    id: "lesson-js-int-tx-jpa",
+    track: "java-spring",
+    level: "intermediate",
+    order: 3,
+    title: "Spring AOP Proxies, @Transactional Pitfalls & JPA N+1 Queries",
+    subtitle: "How dynamic proxies enforce transactions and how to eliminate ORM latency",
+    readMinutes: 9,
+    summary:
+      "Most production Spring Boot incidents stem from misunderstanding AOP proxy boundaries or Hibernate lazy loading. Master self-invocation bypass, rollback semantics, and collection fetching with pagination.",
+    keyTakeaways: [
+      "Spring implements @Transactional via AOP proxies (CGLIB subclass or JDK interface proxy). Internal calls (this.methodB()) bypass the proxy completely.",
+      "By default, @Transactional rolls back ONLY on unchecked exceptions (RuntimeException & Error), NOT checked exceptions.",
+      "REQUIRES_NEW suspends the outer transaction and borrows a SECOND JDBC connection—nested loops can exhaust HikariCP and deadlock.",
+      "Fix N+1 with JOIN FETCH, @EntityGraph, or @BatchSize—never combine collection JOIN FETCH with SQL Pageable (causes in-memory pagination HHH90003004).",
+    ],
+    sections: [
+      {
+        heading: "1. Why Self-Invocation Breaks @Transactional",
+        body: "When a caller invokes billingService.processBatch(), execution enters the Spring proxy. Once inside BillingService, calling this.chargeSingle() invokes the raw target method directly—skipping the TransactionInterceptor entirely. Extract chargeSingle() into a separate Spring bean (e.g., SingleChargeProcessor) and add rollbackFor = PaymentException.class for checked exceptions.",
+        code: {
+          language: "java",
+          snippet: `@Service\npublic class SingleChargeProcessor {\n  @Transactional(\n    propagation = Propagation.REQUIRES_NEW,\n    rollbackFor = PaymentException.class\n  )\n  public void chargeSingle(Invoice inv) throws PaymentException {\n    // Runs through proxy in an isolated transaction\n  }\n}`,
+        },
+      },
+      {
+        heading: "2. Solving N+1 Without Breaking Pagination",
+        body: "For paginated parent queries with @OneToMany children, use a two-step query: first fetch the page of parent IDs (fast SQL LIMIT/OFFSET), then fetch parents + children with JOIN FETCH WHERE o.id IN (:ids). Disable spring.jpa.open-in-view=false in production so DB connections are not held open during JSON serialization.",
+      },
+    ],
+    interviewPitfalls: [
+      "Annotating a private method with @Transactional (CGLIB cannot override private methods).",
+      "Swallowing a RuntimeException inside a try/catch block in an inner REQUIRED transaction—the transaction is already marked rollback-only, causing UnexpectedRollbackException on commit.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "Why is combining Pageable with a @OneToMany JOIN FETCH query dangerous in Hibernate?",
+        options: [
+          "PostgreSQL forbids JOIN and LIMIT in the same query",
+          "Hibernate cannot apply SQL LIMIT accurately on multiplied join rows, so it loads the entire result set into JVM memory to paginate",
+          "Spring Data JPA ignores the WHERE clause",
+          "It disables second-level caching permanently",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Because a 1-to-many join duplicates parent rows, SQL LIMIT would cut off child rows. Hibernate logs warning HHH90003004 and pulls all rows into memory.",
+      },
+    ],
+    linkedQuestionId: "js-int-transactional",
+  },
+  {
+    id: "lesson-js-int-concurrency-boot",
+    track: "java-spring",
+    level: "intermediate",
+    order: 4,
+    title: "Java Concurrency, ThreadPoolExecutor & Spring Boot Auto-Config",
+    subtitle: "Bounded thread pools, CompletableFuture isolation, and starter architecture",
+    readMinutes: 8,
+    summary:
+      "Mid-to-senior Java interviews probe whether you can keep services responsive under downstream slowness and explain what happens under the hood of @SpringBootApplication.",
+    keyTakeaways: [
+      "CompletableFuture.supplyAsync() without an explicit Executor runs on ForkJoinPool.commonPool(), sized to CPU cores - 1; blocking HTTP/DB calls starve the whole JVM.",
+      "Always configure explicit ThreadPoolExecutor instances with bounded queues, clear rejection policies, and per-call orTimeout()/completeOnTimeout().",
+      "Spring Boot 3 discovers auto-configurations via META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports and evaluates @ConditionalOnClass / @ConditionalOnMissingBean after user beans.",
+    ],
+    sections: [
+      {
+        heading: "1. Safe Fan-Out with Dedicated Bounded Executors",
+        body: "Isolate blocking I/O onto a bounded pool (or Java 21 Virtual Threads) with explicit deadlines so one sluggish downstream service never cascades into total thread exhaustion.",
+        code: {
+          language: "java",
+          snippet: `ExecutorService ioPool = new ThreadPoolExecutor(\n  16, 64, 60L, TimeUnit.SECONDS,\n  new ArrayBlockingQueue<>(200),\n  new ThreadPoolExecutor.CallerRunsPolicy()\n);\n\nCompletableFuture<Profile> profileF = CompletableFuture\n  .supplyAsync(() -> profileClient.fetch(userId), ioPool)\n  .completeOnTimeout(Profile.empty(), 400, TimeUnit.MILLISECONDS);`,
+        },
+      },
+      {
+        heading: "2. Custom Spring Boot Starter Design",
+        body: "Split into two modules: an autoconfigure module containing @AutoConfiguration + @ConditionalOnMissingBean + @ConfigurationProperties, and a thin starter POM that pulls in dependencies. Letting @ConditionalOnMissingBean back off whenever the application defines its own bean guarantees clean extensibility.",
+      },
+    ],
+    interviewPitfalls: [
+      "Using Executors.newFixedThreadPool() in production—it hides an unbounded LinkedBlockingQueue that can trigger OutOfMemoryError under traffic spikes.",
+      "Forgetting to propagate MDC / tracing context across async threads.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "What is the primary risk of calling CompletableFuture.supplyAsync(blockingHttpCall) without specifying an Executor?",
+        options: [
+          "It creates a new OS thread for every call",
+          "It runs on ForkJoinPool.commonPool(), starving CPU-bound tasks and parallel streams across the JVM",
+          "It runs synchronously on the calling thread",
+          "It cannot handle exceptions",
+        ],
+        correctIndex: 1,
+        explanation:
+          "ForkJoinPool.commonPool() has only (#CPU - 1) threads intended for non-blocking compute; blocking I/O saturates it rapidly.",
+      },
+    ],
+    linkedQuestionId: "js-int-concurrency",
+  },
+  {
+    id: "lesson-js-adv-jmm-loom-gc",
+    track: "java-spring",
+    level: "advanced",
+    order: 5,
+    title: "Java Memory Model, Virtual Thread Pinning & ZGC Tuning",
+    subtitle: "Staff-level JVM internals: happens-before edges, Project Loom, and sub-ms GC",
+    readMinutes: 10,
+    summary:
+      "At Staff and Principal levels, interviews move beneath framework APIs into CPU cache coherence, the Java Memory Model, Virtual Thread carrier scheduling, and modern low-latency garbage collection.",
+    keyTakeaways: [
+      "The JMM defines happens-before edges (program order, monitor unlock->lock, volatile write->read, thread start/join) that prevent unsafe instruction reordering and guarantee visibility.",
+      "Virtual Threads (Java 21+) unmount from OS carrier threads on blocking I/O—EXCEPT when inside a synchronized block or JNI call (carrier pinning in JDK 21; fixed in JDK 24 via JEP 491).",
+      "Replace synchronized around I/O with ReentrantLock so virtual threads park cleanly without stalling carrier pools.",
+      "G1GC balances throughput and ~10-50ms pause targets; Generational ZGC delivers sub-millisecond pauses via colored pointers and load barriers at modest CPU/memory overhead.",
+    ],
+    sections: [
+      {
+        heading: "1. Avoiding Virtual Thread Pinning",
+        body: "Virtual threads are multiplexed onto a small ForkJoinPool of OS carrier threads. Blocking on network I/O while holding a synchronized monitor pins the carrier thread in JDK 21, capping throughput to core count. Switching to ReentrantLock lets the JVM unmount the virtual thread cleanly.",
+        code: {
+          language: "java",
+          snippet: `private final ReentrantLock lock = new ReentrantLock();\n\npublic Receipt charge(PaymentRequest req) {\n  lock.lock();\n  try {\n    return gatewayClient.executeHttp(req); // Unmounts cleanly on JDK 21+\n  } finally {\n    lock.unlock();\n  }\n}`,
+        },
+      },
+      {
+        heading: "2. Choosing G1GC vs Generational ZGC",
+        body: "Profile with Java Flight Recorder (JFR) before tuning. Use G1GC (default) for general high-throughput services with moderate heaps. Switch to Generational ZGC (-XX:+UseZGC -XX:+ZGenerational) when p99/p999 tail latency SLAs demand <1ms GC pauses on large heaps (16GB–TB).",
+      },
+    ],
+    interviewPitfalls: [
+      "Claiming volatile makes compound operations like count++ atomic—volatile guarantees visibility and ordering, not atomicity (use AtomicLong/LongAdder).",
+      "Tuning GC flags blindly without measuring allocation rate, promotion rate, or safepoint time-to-safepoint via JFR.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "In JDK 21, why can a synchronized block wrapping a JDBC or HTTP call degrade Virtual Thread scalability?",
+        options: [
+          "Virtual threads cannot enter synchronized blocks and throw IllegalMonitorStateException",
+          "The virtual thread pins its underlying OS carrier thread while blocked on I/O, starving other virtual threads",
+          "synchronized disables JIT compilation",
+          "synchronized forces a Full GC cycle",
+        ],
+        correctIndex: 1,
+        explanation:
+          "In JDK 21, intrinsic monitors (synchronized) tie the virtual thread to its carrier OS thread during blocking calls. Using ReentrantLock allows clean unmounting.",
+      },
+    ],
+    linkedQuestionId: "js-adv-jmm-gc",
+  },
+  {
+    id: "lesson-js-adv-distributed-security",
+    track: "java-spring",
+    level: "advanced",
+    order: 6,
+    title: "Distributed Spring Microservices, Outbox Pattern & Security Chains",
+    subtitle: "Eliminating dual-write bugs, idempotent Kafka consumers, and Spring Security 6",
+    readMinutes: 10,
+    summary:
+      "Production Spring architectures must guarantee consistency across databases and brokers while securing multi-tenant traffic across isolated filter chains.",
+    keyTakeaways: [
+      "Writing to PostgreSQL and publishing to Kafka in the same method is an unsafe dual-write: a crash between commit and ack drops events permanently.",
+      "The Transactional Outbox writes business state + an outbox_events row in ONE local DB transaction; Debezium CDC (or a relay worker) publishes reliably to Kafka.",
+      "Because Kafka provides at-least-once delivery, consumers MUST be idempotent using a unique event_id constraint or deduplication table.",
+      "Spring Security routes requests through DelegatingFilterProxy -> FilterChainProxy -> ordered @Order SecurityFilterChain beans matched by securityMatcher.",
+    ],
+    sections: [
+      {
+        heading: "1. Transactional Outbox + Idempotent Consumer",
+        body: "Persist the order and the serialized outbox event inside the exact same @Transactional boundary. A CDC connector (Debezium reading Postgres WAL) streams committed outbox rows into Kafka. On the consumer side, insert event_id into a processed_events table inside the consumer's DB transaction so duplicate deliveries safely no-op.",
+      },
+      {
+        heading: "2. Isolated SecurityFilterChains & Resilience4j Layering",
+        body: "Use multiple @Order SecurityFilterChain beans when an API serves both OAuth2 JWT users and HMAC/API-key webhooks. For outbound calls, layer Resilience4j decorators cleanly: TimeLimiter -> CircuitBreaker -> Bulkhead -> Retry (only on idempotent operations).",
+        code: {
+          language: "java",
+          snippet: `@Bean @Order(1)\nSecurityFilterChain webhookChain(HttpSecurity http) throws Exception {\n  return http\n    .securityMatcher("/webhooks/**")\n    .csrf(AbstractHttpConfigurer::disable)\n    .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))\n    .addFilterBefore(hmacAuthFilter, UsernamePasswordAuthenticationFilter.class)\n    .authorizeHttpRequests(a -> a.anyRequest().authenticated())\n    .build();\n}`,
+        },
+      },
+    ],
+    interviewPitfalls: [
+      "Recommending 2-Phase Commit (XA/JTA) across PostgreSQL and Kafka—slow, brittle, and unsupported in modern cloud-native microservices.",
+      "Retrying non-idempotent POST payment calls without an idempotency key, causing duplicate charges.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "How does the Transactional Outbox pattern solve the dual-write problem between PostgreSQL and Kafka?",
+        options: [
+          "It runs Kafka inside PostgreSQL",
+          "It writes business data and the outbound event into the same local DB transaction, then asynchronously relays committed events via CDC or polling",
+          "It disables Kafka acknowledgments",
+          "It retries the HTTP request from the client",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Atomicity is guaranteed by the local ACID transaction; an external relay (like Debezium CDC) ensures at-least-once publication to Kafka.",
+      },
+    ],
+    linkedQuestionId: "js-adv-distributed-spring",
+  },
+
+  // ===================== SYSTEM DESIGN =====================
+  {
+    id: "lesson-sd-basic-scaling",
+    track: "system-design",
+    level: "basic",
+    order: 1,
+    title: "System Design Framework: Back-of-the-Envelope Math & Read Scaling",
+    subtitle: "Structured 4-step interview flow, Base62 keys, CDN/Redis caching, and async ingestion",
+    readMinutes: 8,
+    summary:
+      "Great system design interviews are structured conversations. Always clarify functional & non-functional requirements, estimate QPS/storage, design the core write/read paths, and then resolve bottlenecks.",
+    keyTakeaways: [
+      "1M requests/day is roughly 12 QPS; 100M/day is ~1,150 QPS; assume 3x–5x peak multiplier.",
+      "For read-heavy systems (100:1 read/write like URL shorteners), CDN edge + Redis cache-aside offload 95%+ of database traffic.",
+      "301 Permanent redirects are cached by browsers (lower server load, no click tracking); 302 Temporary redirects hit your servers so you can emit async analytics events.",
+      "Decouple analytics ingestion from the user-facing hot path via Kafka -> OLAP (ClickHouse/BigQuery).",
+    ],
+    sections: [
+      {
+        heading: "1. The 4-Step Interview Cadence",
+        body: "1) Clarify scope, SLA latency, consistency vs availability, and scale (5 min). 2) High-level API & data flow diagram (10 min). 3) Deep-dive into 2–3 critical bottlenecks like ID generation, sharding, or caching (15 min). 4) Failure modes, monitoring, and trade-offs (5 min).",
+      },
+      {
+        heading: "2. Collision-Free Short Key Generation",
+        body: "Instead of hashing the URL and retrying on collisions, allocate non-overlapping numeric counter ranges per app server (via ZooKeeper/etcd or DB sequence) and encode IDs in Base62 (7 chars = 62^7 = 3.5 trillion unique keys).",
+      },
+    ],
+    interviewPitfalls: [
+      "Jumping straight into drawing boxes without clarifying QPS, read/write ratio, or latency SLA.",
+      "Writing click-analytics synchronously to PostgreSQL inside a redirect handler, turning a read path into a write bottleneck.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "Why would a URL shortener choose HTTP 302 (Found) over HTTP 301 (Moved Permanently) when click analytics are required?",
+        options: [
+          "301 does not support HTTPS",
+          "Browsers cache 301 redirects locally and bypass the shortener server on repeat clicks, causing missed analytics",
+          "302 is faster for DNS resolution",
+          "301 cannot redirect across domains",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Browsers aggressively cache 301 responses, meaning subsequent visits never hit your backend to record click telemetry.",
+      },
+    ],
+    linkedQuestionId: "sd-int-url-shortener",
+  },
+  {
+    id: "lesson-sd-int-ratelimit-events",
+    track: "system-design",
+    level: "intermediate",
+    order: 2,
+    title: "Distributed Rate Limiting, Redis Atomicity & Event Fan-Out",
+    subtitle: "Token Bucket vs Sliding Window, atomic Lua scripts, and priority queues",
+    readMinutes: 9,
+    summary:
+      "API gateways and notification platforms require low-latency coordination across horizontally scaled stateless nodes without race conditions or head-of-line blocking.",
+    keyTakeaways: [
+      "Token Bucket allows controlled bursts while enforcing average rate; Sliding Window Counter smooths boundary spikes with O(1) memory per key.",
+      "Never perform separate Redis GET + SET from multiple gateways—use a single atomic Redis Lua script so check-and-decrement executes without races.",
+      "Isolate latency-sensitive traffic (e.g., OTP SMS) onto dedicated high-priority Kafka topics/queues so bulk marketing blasts never cause head-of-line blocking.",
+      "Decide explicitly between fail-open (preserve availability if Redis dies) vs fail-closed (protect downstream or enforce strict billing).",
+    ],
+    sections: [
+      {
+        heading: "1. Atomic Rate-Limit Execution",
+        body: "Redis executes Lua scripts atomically on its single command thread. Passing capacity, refill rate, and current timestamp lets you compute token refill and decrement in one network round-trip (<2ms).",
+        code: {
+          language: "architecture",
+          snippet: `Client -> Edge / API Gateway (Rate Limit Middleware)\n            |-> Redis Cluster (Atomic Lua Token Bucket, <2ms)\n            |-> Exceeded: HTTP 429 + Retry-After + X-RateLimit-Remaining\n            |-> Allowed: Forward to Upstream Service`,
+        },
+      },
+      {
+        heading: "2. Multi-Region Trade-Offs",
+        body: "Syncing Redis globally on every request adds 100ms+ cross-ocean latency. Instead, partition tenant quota locally per region (with async gossip/rebalancing) or accept slight global over-admission during brief sync windows.",
+      },
+    ],
+    interviewPitfalls: [
+      "Forgetting the race condition between concurrent Redis GET and INCR calls across API gateway pods.",
+      "Putting OTP verification codes and promotional emails in the same FIFO queue.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "Why is a Redis Lua script preferred over sequential GET and SET commands in a distributed rate limiter?",
+        options: [
+          "Lua scripts compress JSON automatically",
+          "It executes read-check-update atomically in a single round-trip, eliminating race conditions between concurrent gateway nodes",
+          "Redis disables GET in cluster mode",
+          "Lua bypasses TCP entirely",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Without atomicity, two concurrent requests can both read 1 remaining token and both succeed, violating the rate limit.",
+      },
+    ],
+    linkedQuestionId: "sd-int-rate-limiter",
+  },
+  {
+    id: "lesson-sd-adv-consistency-cache",
+    track: "system-design",
+    level: "advanced",
+    order: 3,
+    title: "Financial Consistency, Double-Entry Ledgers & Cache Stampedes",
+    subtitle: "Idempotency state machines, sub-ledger sharding, and singleflight caching",
+    readMinutes: 10,
+    summary:
+      "Staff-level design focuses on invariants that cannot break under retries, partial failures, hot accounts, and flash-sale cache expirations.",
+    keyTakeaways: [
+      "Financial ledgers are append-only and double-entry: every transaction creates balanced debit and credit entries summing to zero.",
+      "Idempotency keys must store the request payload hash and lifecycle state (STARTED, COMPLETED, FAILED) inside the same ACID database transaction.",
+      "Mitigate hot merchant accounts (lock contention on a single balance row) by sharding into N sub-ledger buckets and aggregating on read.",
+      "Stop cache stampedes (thundering herd) using request coalescing (singleflight), probabilistic early expiration, or local L1 Caffeine caches for hot keys.",
+    ],
+    sections: [
+      {
+        heading: "1. Immutable Double-Entry & Idempotency",
+        body: "Never overwrite a mutable balance column without an audit trail. Record immutable ledger_entries (account_id, amount, direction, tx_id) with a unique constraint on idempotency_key. If a client retries after a timeout, return the stored outcome instead of charging twice.",
+      },
+      {
+        heading: "2. Multi-Region Cache Invalidation via CDC",
+        body: "TTL-only caches serve stale prices during flash sales. Pair short TTLs with Debezium CDC streaming DB commits to regional invalidation consumers, plus singleflight locking so only one origin query repopulates an expired hot key.",
+      },
+    ],
+    interviewPitfalls: [
+      "Using eventual consistency for wallet balance deductions—enables double-spending under concurrent withdrawals.",
+      "Ignoring cache penetration (floods of requests for non-existent IDs)—solve with Bloom filters or short-TTL negative caching.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "What is the primary purpose of singleflight (request coalescing) in a high-traffic caching layer?",
+        options: [
+          "Compressing Redis keys by 50%",
+          "Ensuring only one in-flight database fetch runs per expired hot key while concurrent callers wait for that single result",
+          "Encrypting cache traffic between AZs",
+          "Replacing database primary keys with UUIDs",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Singleflight prevents thousands of simultaneous cache misses on a hot key from slamming the origin database at once (cache stampede).",
+      },
+    ],
+    linkedQuestionId: "sd-adv-payment-ledger",
+  },
+
+  // ===================== ALGORITHMS =====================
+  {
+    id: "lesson-alg-basic-window",
+    track: "algorithms",
+    level: "basic",
+    order: 1,
+    title: "Sliding Window & Two-Pointer Invariants",
+    subtitle: "Converting O(n^2) brute-force subarray scans into clean O(n) single-pass solutions",
+    readMinutes: 7,
+    summary:
+      "Sliding window problems test whether you can state a crisp loop invariant, maintain incremental window state in O(1), and analyze exact time and space bounds.",
+    keyTakeaways: [
+      "Expand the right pointer to include new elements; shrink the left pointer only while the window violates the constraint (e.g., distinct chars > k).",
+      "Each index is visited at most twice (once by right, once by left), guaranteeing amortized O(n) time.",
+      "Use a HashMap (or fixed int[128] array for ASCII) to track frequencies and remove zero-count keys immediately so map.size() equals distinct count.",
+      "Always verify edge cases aloud: k = 0, empty string, single character, and full Unicode inputs.",
+    ],
+    sections: [
+      {
+        heading: "1. Template Invariant",
+        body: "Maintain a frequency map over s[left..right]. After adding s[right], advance left in a while loop until map.size() <= k, decrementing counts and deleting keys reaching zero. Then update maxLen = Math.max(maxLen, right - left + 1).",
+        code: {
+          language: "java",
+          snippet: `Map<Character, Integer> freq = new HashMap<>();\nint left = 0, best = 0;\nfor (int right = 0; right < s.length(); right++) {\n  char c = s.charAt(right);\n  freq.merge(c, 1, Integer::sum);\n  while (freq.size() > k) {\n    char out = s.charAt(left++);\n    if (freq.merge(out, -1, Integer::sum) == 0) freq.remove(out);\n  }\n  best = Math.max(best, right - left + 1);\n}`,
+        },
+      },
+      {
+        heading: "2. Unbounded Stream Follow-Up",
+        body: "If characters arrive as a stream and you cannot index s[left], store each character's LAST seen index in a LinkedHashMap (access-ordered). When size exceeds k, evict the entry with the smallest last-seen index in O(1) and jump left to evictedIndex + 1.",
+      },
+    ],
+    interviewPitfalls: [
+      "Leaving keys with count 0 inside the HashMap, breaking freq.size() checks.",
+      "Forgetting that space complexity is O(min(n, k, alphabetSize)), not blindly O(n).",
+    ],
+    quickCheck: [
+      {
+        question:
+          "Why is the nested while-loop inside a sliding window still O(n) overall time complexity?",
+        options: [
+          "Because HashMap operations are O(log n)",
+          "Because the left pointer only moves forward and can increment at most n times across the entire execution",
+          "Because the outer loop skips elements",
+          "Because Java optimizes while loops into O(1)",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Both left and right move monotonically from 0 to n - 1, giving at most 2n pointer transitions total.",
+      },
+    ],
+    linkedQuestionId: "alg-basic-sliding-window",
+  },
+  {
+    id: "lesson-alg-int-lru-dag",
+    track: "algorithms",
+    level: "intermediate",
+    order: 2,
+    title: "O(1) Cache Design (LRU) & Graph Topological Sort (Kahn's BFS)",
+    subtitle: "Pointer invariants, sentinel nodes, in-degree tracking, and cycle detection",
+    readMinutes: 8,
+    summary:
+      "Data structure design and DAG scheduling are among the most frequent mid-to-senior coding questions because they combine clean abstraction with tricky edge cases.",
+    keyTakeaways: [
+      "LRU Cache pairs HashMap<K, Node> (O(1) lookup) with a Doubly Linked List (O(1) move-to-front and tail eviction).",
+      "Always use dummy sentinel head and tail nodes in a doubly linked list to eliminate null-check branches.",
+      "Kahn's BFS topological sort enqueues all 0-in-degree nodes; processing queue layers naturally counts minimum parallel waves.",
+      "If processedNodes < totalNodes when the queue empties, the directed graph contains a cycle.",
+    ],
+    sections: [
+      {
+        heading: "1. Sentinel Doubly Linked List Helpers",
+        body: "Isolate pointer mutations into two tiny private methods: unlink(Node) and insertAfterHead(Node). Every get() and put() composes those two operations cleanly without pointer corruption.",
+      },
+      {
+        heading: "2. Concurrency & TTL Extensions",
+        body: "In interviews, expect a follow-up on thread safety: a single ReentrantLock serializes all reads (since get() mutates list order!). Mention lock striping (sharded segments like Caffeine/ConcurrentHashMap) and lazy TTL expiration on access + background sweep.",
+      },
+    ],
+    interviewPitfalls: [
+      "Forgetting to store the key inside the linked-list Node—you need tail.prev.key to delete the evicted entry from the HashMap.",
+      "Using a ReentrantReadWriteLock for LRU get() while mutating linked-list pointers under a read lock (data race!).",
+    ],
+    quickCheck: [
+      {
+        question:
+          "Why does each Node in an LRU Cache doubly linked list need to store both key and value?",
+        options: [
+          "To sort keys alphabetically",
+          "So when evicting the tail node at capacity, you know which key to remove from the HashMap in O(1)",
+          "To support null values",
+          "Because HashMap cannot store references",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Eviction pops the least-recently-used node from the list tail; storing key on the node lets you call map.remove(evicted.key) in O(1).",
+      },
+    ],
+    linkedQuestionId: "alg-int-lru-cache",
+  },
+  {
+    id: "lesson-alg-adv-heaps-dp",
+    track: "algorithms",
+    level: "advanced",
+    order: 3,
+    title: "K-Way Heap Merging & Binary Search on Answer Spaces",
+    subtitle: "O(N log K) streaming merges, external sort chunks, and monotonic feasibility checks",
+    readMinutes: 9,
+    summary:
+      "Senior algorithm interviews reward spotting when a problem collapses from O(N^2 * K) DP into O(N log(Sum)) binary search, or scales cleanly beyond RAM using heaps.",
+    keyTakeaways: [
+      "A Min-Heap (PriorityQueue) of size K merges K sorted iterators lazily in O(N log K) time and O(K) memory.",
+      "For files larger than RAM, sort fixed-size chunks onto disk and run an external K-way merge with buffered I/O readers.",
+      "Whenever a minimization problem has a monotonic predicate feasible(limit) (false, false, ..., true, true), Binary Search on [max(item), sum(items)] + O(N) greedy check beats O(N^2 * K) DP.",
+    ],
+    sections: [
+      {
+        heading: "1. Lazy K-Way Merge Iterator",
+        body: "Seed a PriorityQueue with one wrapper entry (currentValue, iterator) per non-empty stream. Each next() polls the smallest entry and pushes the next element from that exact iterator if available.",
+        code: {
+          language: "java",
+          snippet: `PriorityQueue<StreamCursor> pq = new PriorityQueue<>(\n  Comparator.comparingLong(c -> c.current.timestamp())\n);\nfor (Iterator<LogEvent> it : streams) {\n  if (it.hasNext()) pq.offer(new StreamCursor(it.next(), it));\n}`,
+        },
+      },
+      {
+        heading: "2. Recognizing Binary Search on Answer",
+        body: "When asked to 'minimize the maximum workload/capacity/latency across K partitions', test if you can greedily verify a candidate limit X in O(N). If yes, binary search X with long bounds to prevent integer overflow.",
+      },
+    ],
+    interviewPitfalls: [
+      "Pushing all N elements from all K streams into the heap upfront—wastes O(N) memory and degrades to O(N log N) instead of O(N log K).",
+      "Using int for mid = (lo + hi) / 2 when summing large job weights—always use long and lo + (hi - lo) / 2.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "What is the time and heap-memory complexity of lazily merging N total events across K sorted streams using a min-heap?",
+        options: [
+          "O(N * K) time, O(N) space",
+          "O(N log K) time, O(K) space",
+          "O(N log N) time, O(N) space",
+          "O(K log N) time, O(1) space",
+        ],
+        correctIndex: 1,
+        explanation:
+          "The heap holds at most one active element per stream (size K), and each of the N elements is offered and polled once in O(log K).",
+      },
+    ],
+    linkedQuestionId: "alg-adv-kway-merge",
+  },
+
+  // ===================== DEVOPS & SRE =====================
+  {
+    id: "lesson-devops-basic-docker",
+    track: "devops",
+    level: "basic",
+    order: 1,
+    title: "Container Internals & Production Java Dockerfiles",
+    subtitle: "Linux namespaces, cgroups, multi-stage builds, and JVM container awareness",
+    readMinutes: 7,
+    summary:
+      "Containers are not lightweight VMs—they are standard Linux processes isolated by kernel namespaces and constrained by cgroups. Knowing this explains how to build lean, secure, fast-caching images.",
+    keyTakeaways: [
+      "Linux namespaces isolate what a process can SEE (PID, NET, MNT, UTS, IPC, USER); cgroups limit what a process can USE (CPU quota, memory max).",
+      "Multi-stage builds compile in a full JDK/Maven stage and copy only the runtime JAR/layers into a slim JRE or distroless image.",
+      "Order Dockerfile instructions from least-frequently changed (pom.xml + dependency download) to most-frequently changed (src/) to maximize layer cache hits.",
+      "Modern JVMs respect cgroup memory limits via -XX:MaxRAMPercentage=75.0 (leaving headroom for Metaspace, thread stacks, and direct buffers).",
+    ],
+    sections: [
+      {
+        heading: "1. Optimized Multi-Stage Spring Boot Dockerfile",
+        body: "Separate dependency resolution from application compilation, run as a non-root user, and copy only the built artifact into a minimal runtime base image.",
+        code: {
+          language: "yaml",
+          snippet: `FROM maven:3.9-eclipse-temurin-21 AS builder\nWORKDIR /build\nCOPY pom.xml .\nRUN mvn -B dependency:go-offline\nCOPY src ./src\nRUN mvn -B package -DskipTests\n\nFROM eclipse-temurin:21-jre-jammy\nRUN useradd -r -u 1001 appuser\nWORKDIR /app\nCOPY --from=builder /build/target/*.jar app.jar\nUSER 1001\nENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]`,
+        },
+      },
+    ],
+    interviewPitfalls: [
+      "Setting JVM -Xmx equal to 100% of the container memory limit—native memory (Metaspace + stacks + off-heap) pushes the container over limit and triggers Linux OOMKill (Exit 137).",
+      "Running containers as root (UID 0), expanding blast radius if a container breakout occurs.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "Why should a Java container set MaxRAMPercentage around 70–75% rather than 100% of the Kubernetes memory limit?",
+        options: [
+          "Java refuses to start above 75%",
+          "The JVM requires additional non-heap native memory (Metaspace, thread stacks, code cache, direct buffers) inside the same cgroup limit",
+          "Docker reserves 25% for image layers",
+          "GC stops working above 75%",
+        ],
+        correctIndex: 1,
+        explanation:
+          "The cgroup memory limit counts total process RSS (heap + native memory). Giving 100% to heap causes frequent OOMKills.",
+      },
+    ],
+    linkedQuestionId: "devops-basic-docker",
+  },
+  {
+    id: "lesson-devops-int-k8s-cicd",
+    track: "devops",
+    level: "intermediate",
+    order: 2,
+    title: "Kubernetes Zero-Downtime Lifecycle, Probes & Canary Rollouts",
+    subtitle: "Graceful SIGTERM draining, startup/readiness/liveness probes, and expand-and-contract DB migrations",
+    readMinutes: 9,
+    summary:
+      "Brief 502 errors during Kubernetes deployments happen because pod termination and kube-proxy endpoint removal happen asynchronously. Closing that race condition is a staple SRE interview topic.",
+    keyTakeaways: [
+      "startupProbe protects slow-starting JVM apps from being killed by livenessProbe; readinessProbe gates Service traffic; livenessProbe restarts wedged processes.",
+      "Add a preStop sleep (5–10s) alongside Spring's server.shutdown=graceful so kube-proxy/Ingress stops routing traffic BEFORE the app closes its port.",
+      "Never put external DB checks in livenessProbe—a brief DB blip will restart every pod simultaneously in a crash loop.",
+      "Use Expand-and-Contract migrations (add column -> dual-write -> backfill -> switch reads -> drop old column) for zero-downtime schema changes.",
+    ],
+    sections: [
+      {
+        heading: "1. Closing the Kubernetes Termination Race Condition",
+        body: "When a Pod enters Terminating, kubelet sends SIGTERM in parallel with Endpoints/EndpointSlice removal. A 10-second preStop hook keeps the app accepting in-flight routed requests while load balancers drain the pod cleanly.",
+        code: {
+          language: "yaml",
+          snippet: `lifecycle:\n  preStop:\n    exec:\n      command: ["sh", "-c", "sleep 10"]\nterminationGracePeriodSeconds: 45\nreadinessProbe:\n  httpGet: { path: /actuator/health/readiness, port: 8080 }\n  periodSeconds: 5\nlivenessProbe:\n  httpGet: { path: /actuator/health/liveness, port: 8080 }\n  periodSeconds: 15`,
+        },
+      },
+    ],
+    interviewPitfalls: [
+      "Using the same /health endpoint that checks downstream databases for both readiness AND liveness probes.",
+      "Renaming or dropping a database column in the same deployment as the code change, breaking old pods during a rolling update.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "Why does adding a short preStop sleep hook prevent 502 errors during Kubernetes rolling updates?",
+        options: [
+          "It gives Maven time to recompile",
+          "It delays SIGTERM while kube-proxy and Ingress controllers asynchronously remove the terminating pod IP from routing tables",
+          "It forces HPA to double replicas",
+          "It pauses database transactions globally",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Endpoint removal and SIGTERM occur concurrently; sleeping 5–10s before shutting down the HTTP server ensures no new traffic arrives after the socket closes.",
+      },
+    ],
+    linkedQuestionId: "devops-int-k8s-resilience",
+  },
+  {
+    id: "lesson-devops-adv-terraform-sre",
+    track: "devops",
+    level: "advanced",
+    order: 3,
+    title: "Terraform State Governance & Multi-Window SLO Burn-Rate Alerting",
+    subtitle: "Blast-radius state isolation, drift detection, and symptom-based SRE observability",
+    readMinutes: 9,
+    summary:
+      "At scale, monolithic IaC states and noisy CPU alerts paralyze engineering teams. Senior DevOps/SRE roles focus on safe state partitioning and error-budget-driven alerting.",
+    keyTakeaways: [
+      "Decompose Terraform state by environment (dev/stage/prod) and lifecycle/blast radius (networking, data stores, app services)—never put 40 services in one state file.",
+      "Enforce remote state locking, plan-on-PR automation, pinned module versions, and scheduled drift detection.",
+      "Alert on customer-facing SYMPTOMS (SLI availability & p99 latency error budget burn rate), not noisy CAUSES (like transient 85% CPU).",
+      "Multi-window burn-rate alerts (e.g., 14.4x burn over 1h AND 5m) catch fast outages rapidly while avoiding false-positive pages.",
+    ],
+    sections: [
+      {
+        heading: "1. Error Budget & Burn-Rate Math",
+        body: "A 99.9% monthly SLO allows 43.2 minutes of error budget per 30 days. A burn rate of 14.4 consumes 2% of the entire monthly budget in 1 hour—warranting an immediate page, while slow 1x–3x burns route to tickets instead of waking engineers at 3 AM.",
+      },
+      {
+        heading: "2. Three Pillars Connected by Trace ID",
+        body: "Pair Prometheus metrics (alerting), OpenTelemetry distributed traces (pinpointing which microservice span stalled), and structured JSON logs stamped with trace_id so on-call triage moves from symptom to root cause in minutes.",
+      },
+    ],
+    interviewPitfalls: [
+      "Using Terraform workspaces alone to isolate prod and dev accounts without separate IAM permissions and backend buckets.",
+      "Paging on-call engineers for high CPU when request latency and error rates are completely healthy.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "Why is symptom-based SLO burn-rate alerting preferred over static CPU utilization alerts for paging on-call engineers?",
+        options: [
+          "CPU metrics cannot be collected in Kubernetes",
+          "High CPU does not necessarily hurt users, whereas SLO burn alerts fire specifically when user-facing availability or latency error budgets are being consumed",
+          "SLO alerts require zero instrumentation",
+          "Burn-rate alerts automatically restart servers",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Paging should correlate strictly with user impact. CPU saturation is valuable on a diagnostic dashboard, not as a primary wake-up page.",
+      },
+    ],
+    linkedQuestionId: "devops-adv-terraform-sre",
+  },
+
+  // ===================== AWS ARCHITECTURE =====================
+  {
+    id: "lesson-aws-basic-vpc",
+    track: "aws",
+    level: "basic",
+    order: 1,
+    title: "Production Multi-AZ VPC Networking, Subnets & VPC Endpoints",
+    subtitle: "Public vs private routing, stateful Security Groups, and cutting NAT Gateway costs",
+    readMinutes: 8,
+    summary:
+      "Every AWS systems interview starts with network isolation: placing load balancers, compute tiers, and databases in the right subnets while eliminating unnecessary NAT data-processing costs.",
+    keyTakeaways: [
+      "Public subnets have a route 0.0.0.0/0 -> Internet Gateway (ALB, NAT Gateway); Private app subnets route outbound via per-AZ NAT Gateways; Isolated DB subnets have NO internet route.",
+      "Deploy one NAT Gateway per AZ so an Availability Zone outage never severs outbound connectivity for surviving AZs.",
+      "Security Groups are STATEFUL (return traffic allowed automatically) and support SG-to-SG chaining; NACLs are STATELESS subnet firewalls requiring explicit ephemeral port rules.",
+      "Use free Gateway VPC Endpoints for S3 and DynamoDB (and Interface PrivateLink Endpoints for ECR/Secrets Manager) so traffic stays private and avoids NAT Gateway per-GB charges.",
+    ],
+    sections: [
+      {
+        heading: "1. Three-Tier Multi-AZ Subnet Blueprint",
+        body: "Chain Security Groups tightly: Internet -> ALB SG (443) -> App SG (8080 from ALB SG only) -> RDS SG (5432 from App SG only). This enforces least-privilege lateral movement without hardcoding private IPs.",
+        code: {
+          language: "architecture",
+          snippet: `VPC (10.0.0.0/16 across AZ-a, AZ-b, AZ-c)\n  |-- Public Subnets:   ALB + NAT Gateway (1 per AZ) -> IGW\n  |-- Private App:      ECS/EKS Tasks -> NAT GW + S3/DDB Gateway Endpoint\n  |-- Isolated Data:    RDS Multi-AZ Primary/Standby (no IGW/NAT route)`,
+        },
+      },
+    ],
+    interviewPitfalls: [
+      "Putting a single NAT Gateway in AZ-a for all three AZs—creates a single point of failure AND incurs cross-AZ data transfer fees.",
+      "Forgetting that S3 Gateway Endpoints are completely free and eliminate massive NAT Gateway bills for data-heavy apps.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "How should private-subnet containers access Amazon S3 without incurring NAT Gateway data-processing charges?",
+        options: [
+          "Move the containers into public subnets",
+          "Attach a Gateway VPC Endpoint for S3 to the private subnet route tables",
+          "Open port 443 on the Database NACL",
+          "Use an Elastic IP on each container",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Gateway VPC Endpoints for S3 and DynamoDB route traffic privately over the AWS backbone at zero hourly or per-GB cost.",
+      },
+    ],
+    linkedQuestionId: "aws-basic-vpc",
+  },
+  {
+    id: "lesson-aws-int-iam-compute",
+    track: "aws",
+    level: "intermediate",
+    order: 2,
+    title: "IAM Least Privilege (IRSA / Pod Identity) & AWS Compute Trade-Offs",
+    subtitle: "Eliminating static keys with STS AssumeRole and choosing Lambda vs ECS Fargate vs EKS",
+    readMinutes: 9,
+    summary:
+      "Senior AWS interviews probe both zero-trust IAM evaluation logic and pragmatic compute architecture—especially Java-specific cold-start mitigation on Lambda.",
+    keyTakeaways: [
+      "Never store long-lived IAM Access Keys in Secrets or env vars—use temporary STS credentials via EKS Pod Identity / IRSA or ECS Task Roles.",
+      "Cross-account IAM access requires BOTH an allow in the caller's Identity Policy AND an allow in the target Role Trust Policy (or Resource Policy). An Explicit Deny anywhere always wins.",
+      "Lambda excels for spiky, event-driven workloads (<15 min); mitigate Java cold starts with AWS Lambda SnapStart (Firecracker microVM snapshot) or GraalVM Native Image.",
+      "ECS Fargate offers low operational overhead for steady containerized APIs; choose EKS when multi-team Kubernetes standardization, CRDs, or service meshes are required.",
+    ],
+    sections: [
+      {
+        heading: "1. IAM Policy Evaluation Order",
+        body: "AWS evaluates: Explicit Deny (wins immediately) -> SCP / Resource Control Policy -> Resource-Based Policy -> Permission Boundary -> Session Policy -> Identity-Based Policy. Default is Implicit Deny.",
+      },
+      {
+        heading: "2. Hosting Java on AWS Compute",
+        body: "For sporadic PDF invoice generation: Lambda + SnapStart (pay-per-invocation, zero idle cost). For steady <50ms p99 APIs: ECS Fargate behind ALB with Compute Savings Plans. For a 60-service platform team needing Istio/ArgoCD: EKS with Karpenter autoscaling.",
+      },
+    ],
+    interviewPitfalls: [
+      "Granting cross-account S3/SQS permissions only in the caller's IAM role while forgetting the target account's trust/resource policy.",
+      "Dismissing Java on AWS Lambda without mentioning Lambda SnapStart.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "For Role A in Account 1 to assume Role B in Account 2 via STS, which policies must grant permission?",
+        options: [
+          "Only Role A's identity policy",
+          "Only Role B's trust policy",
+          "Both Role A's identity policy (sts:AssumeRole) AND Role B's trust policy trusting Account 1 / Role A",
+          "Only an AWS Organizations SCP",
+        ],
+        correctIndex: 2,
+        explanation:
+          "Cross-account access requires explicit mutual consent: Account 1 must allow assuming Role B, and Account 2's Role B trust policy must allow Account 1.",
+      },
+    ],
+    linkedQuestionId: "aws-int-iam-security",
+  },
+  {
+    id: "lesson-aws-adv-data-dr",
+    track: "aws",
+    level: "advanced",
+    order: 3,
+    title: "DynamoDB Partition Design, Aurora Global DB & Multi-Region DR",
+    subtitle: "Hot-partition prevention, CQRS analytics pipelines, and concrete RPO/RTO failover",
+    readMinutes: 10,
+    summary:
+      "Staff cloud architecture balances ultra-low-latency operational throughput, complex analytical queries, and deterministic disaster recovery targets (RPO & RTO).",
+    keyTakeaways: [
+      "DynamoDB scales horizontally by Partition Key hash: choose high-cardinality partition keys (e.g., package_id, not status or date) to prevent hot-partition throttling (1,000 WCU / 3,000 RCU per partition).",
+      "Keep operational workloads fast in DynamoDB and stream mutations via DynamoDB Streams -> Firehose -> S3/Athena or OpenSearch for ad-hoc reporting.",
+      "DynamoDB Global Tables give active-active multi-region writes (last-writer-wins eventual consistency); Aurora Global Database offers single-writer strong consistency with <1s cross-region storage replication.",
+      "Match DR strategy to RPO/RTO: Backup & Restore (hours) -> Pilot Light (tens of mins) -> Warm Standby (minutes) -> Multi-Site Active-Active (near-zero).",
+    ],
+    sections: [
+      {
+        heading: "1. Meeting RPO < 1 min & RTO < 5 min",
+        body: "Aurora Global Database replicates at the storage layer in under 1 second (meeting RPO < 1 min) and supports managed planned/unplanned failover in ~1 minute. Pair with Route 53 health checks, Amazon Route 53 Application Recovery Controller (ARC), and pre-provisioned Warm Standby compute in the secondary region to stay cleanly inside RTO < 5 min.",
+      },
+    ],
+    interviewPitfalls: [
+      "Using a low-cardinality field like region or order_status as a DynamoDB Partition Key, causing immediate ProvisionedThroughputExceededException.",
+      "Confusing RPO (maximum acceptable data loss window) with RTO (maximum acceptable downtime to restore service).",
+    ],
+    quickCheck: [
+      {
+        question:
+          "Why is using today's date (e.g., '2026-12-02') as a DynamoDB Partition Key an anti-pattern for 100k writes/sec?",
+        options: [
+          "DynamoDB does not allow hyphens in keys",
+          "All writes for the current day hash to a single physical partition, causing severe hot-partition throttling",
+          "Dates cannot be indexed in GSIs",
+          "It doubles storage encryption fees",
+        ],
+        correctIndex: 1,
+        explanation:
+          "All concurrent writes hit one partition capped at ~1,000 WCU/sec. Use a high-cardinality key or append a write-sharding suffix.",
+      },
+    ],
+    linkedQuestionId: "aws-adv-dynamodb-aurora",
+  },
+];
+
+export function getLessonsByTrack(track: TrackId): Lesson[] {
+  return LESSONS.filter((l) => l.track === track).sort(
+    (a, b) => a.order - b.order
+  );
+}
