@@ -1,13 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowRight,
+  BookOpen,
   CheckCircle2,
   Circle,
   ExternalLink,
+  Lightbulb,
   Loader2,
+  MessageSquareQuote,
   Play,
   Send,
+  Sparkles,
 } from "lucide-react";
 import { LEVEL_META, QUESTION_BANK, TRACKS, TRACK_MAP } from "../data/curriculum";
 import { LESSONS, getLessonsByTrack, type Lesson } from "../data/lessons";
@@ -256,7 +261,7 @@ export function LessonsView({
                     <div className="min-w-0 space-y-1">
                       <p className="text-xs text-slate-500">
                         <span className="font-mono tabular-nums">
-                          0{lesson.order}
+                          {String(lesson.order).padStart(2, "0")}
                         </span>{" "}
                         · {LEVEL_META[lesson.level].shortLabel} ·{" "}
                         <span className="font-mono tabular-nums">
@@ -313,7 +318,60 @@ export function LessonsView({
             <p className="text-[15px] text-slate-600 leading-relaxed">
               {activeLesson.summary}
             </p>
+
+            {/* Compact Jump-to-Section Outline */}
+            {activeLesson.sections.length >= 2 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-2">
+                {activeLesson.sections.map((sec, sIdx) => (
+                  <a
+                    key={sIdx}
+                    href={`#lesson-section-${sIdx}`}
+                    className="px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-[#0369A1] bg-slate-50 hover:bg-sky-50 border border-slate-200 hover:border-sky-200 rounded-md transition-colors"
+                  >
+                    {sec.heading}
+                  </a>
+                ))}
+                <a
+                  href="#lesson-quick-check"
+                  className="px-2.5 py-1 text-xs font-medium text-[#0369A1] bg-sky-50/70 hover:bg-sky-100/70 border border-sky-200 rounded-md transition-colors"
+                >
+                  Quick Check ({activeLesson.quickCheck.length})
+                </a>
+              </div>
+            )}
           </header>
+
+          {/* Learning Objectives ("What You'll Learn") */}
+          {activeLesson.learningObjectives &&
+            activeLesson.learningObjectives.length > 0 && (
+              <section className="rounded-xl bg-slate-50 border border-slate-200 p-4 sm:p-5 space-y-2.5">
+                <h3 className="font-display text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                  <BookOpen className="w-3.5 h-3.5 text-[#0284C7]" />
+                  <span>What You&apos;ll Learn</span>
+                </h3>
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-slate-700">
+                  {activeLesson.learningObjectives.map((obj, idx) => (
+                    <li key={idx} className="flex items-start gap-2 leading-snug">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <span>{obj}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+          {/* Plain-English Intuition / Analogy Box */}
+          {activeLesson.intuition && (
+            <section className="rounded-xl bg-sky-50/70 border border-sky-200 p-4 sm:p-5 space-y-1.5">
+              <h3 className="font-display text-sm font-bold text-sky-950 flex items-center gap-2">
+                <Lightbulb className="w-4 h-4 text-[#0284C7] shrink-0" />
+                <span>Intuition · {activeLesson.intuition.title}</span>
+              </h3>
+              <p className="text-sm text-sky-950/85 leading-relaxed">
+                {activeLesson.intuition.body}
+              </p>
+            </section>
+          )}
 
           {/* Key Takeaways */}
           <section className="space-y-3">
@@ -329,16 +387,116 @@ export function LessonsView({
             </ul>
           </section>
 
-          {/* Concept Sections & Code Snippets */}
-          <section className="space-y-6 pt-6 border-t border-slate-200">
+          {/* Concept Sections, Step-by-Step Walkthroughs, Tables & Code Snippets */}
+          <section className="space-y-8 pt-6 border-t border-slate-200">
             {activeLesson.sections.map((section, idx) => (
-              <div key={idx} className="space-y-2.5">
+              <div
+                key={idx}
+                id={`lesson-section-${idx}`}
+                className="space-y-3.5 scroll-mt-24"
+              >
                 <h3 className="font-display text-lg font-semibold text-slate-950">
                   {section.heading}
                 </h3>
-                <p className="text-[15px] text-slate-700 leading-relaxed">
-                  {section.body}
-                </p>
+
+                <div className="space-y-2.5">
+                  {section.body.split("\n\n").map((para, pIdx) => (
+                    <p
+                      key={pIdx}
+                      className="text-[15px] text-slate-700 leading-relaxed"
+                    >
+                      {para}
+                    </p>
+                  ))}
+                </div>
+
+                {/* Numbered Step-by-Step Walkthrough */}
+                {section.steps && section.steps.length > 0 && (
+                  <ol className="space-y-2.5 pt-1">
+                    {section.steps.map((step, sIdx) => (
+                      <li
+                        key={sIdx}
+                        className="flex items-start gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200/80 text-sm text-slate-700 leading-relaxed"
+                      >
+                        <span className="w-6 h-6 rounded-full bg-[#0369A1] text-white font-mono text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5">
+                          {sIdx + 1}
+                        </span>
+                        <span>{step}</span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+
+                {/* Callout Box (Analogy / Example / Tip / Warning) */}
+                {section.callout && (
+                  <div
+                    className={`rounded-xl border p-4 space-y-1 text-sm ${
+                      section.callout.type === "warning"
+                        ? "bg-amber-50/70 border-amber-200 text-amber-950"
+                        : section.callout.type === "example"
+                        ? "bg-emerald-50/60 border-emerald-200 text-emerald-950"
+                        : "bg-sky-50/60 border-sky-200 text-sky-950"
+                    }`}
+                  >
+                    <p className="font-display font-semibold flex items-center gap-1.5">
+                      {section.callout.type === "warning" ? (
+                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                      ) : (
+                        <Sparkles className="w-4 h-4 text-[#0284C7] shrink-0" />
+                      )}
+                      <span>{section.callout.title}</span>
+                    </p>
+                    <p className="leading-relaxed opacity-90">
+                      {section.callout.body}
+                    </p>
+                  </div>
+                )}
+
+                {/* Responsive Comparison / Trade-Off Table */}
+                {section.table && (
+                  <div className="space-y-1.5 pt-1">
+                    {section.table.caption && (
+                      <p className="text-xs font-semibold text-slate-600">
+                        {section.table.caption}
+                      </p>
+                    )}
+                    <div className="overflow-x-auto rounded-lg border border-slate-200">
+                      <table className="w-full text-left text-xs sm:text-sm border-collapse">
+                        <thead>
+                          <tr className="bg-slate-50 border-b border-slate-200">
+                            {section.table.headers.map((header, hIdx) => (
+                              <th
+                                key={hIdx}
+                                className="px-3.5 py-2.5 font-display font-semibold text-slate-900 whitespace-nowrap"
+                              >
+                                {header}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {section.table.rows.map((row, rIdx) => (
+                            <tr key={rIdx} className="hover:bg-slate-50/60">
+                              {row.map((cell, cIdx) => (
+                                <td
+                                  key={cIdx}
+                                  className={`px-3.5 py-2.5 align-top leading-relaxed ${
+                                    cIdx === 0
+                                      ? "font-medium text-slate-900 whitespace-nowrap"
+                                      : "text-slate-700"
+                                  }`}
+                                >
+                                  {cell}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
                 {section.code && (
                   <RichMessage
                     content={`\`\`\`${section.code.language}\n${section.code.snippet}\n\`\`\``}
@@ -347,6 +505,43 @@ export function LessonsView({
               </div>
             ))}
           </section>
+
+          {/* Key Terms Glossary */}
+          {activeLesson.glossary && activeLesson.glossary.length > 0 && (
+            <section className="space-y-3 pt-6 border-t border-slate-200">
+              <h3 className="font-display text-sm font-bold text-slate-950">
+                Key Terms Glossary
+              </h3>
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {activeLesson.glossary.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-lg bg-slate-50 border border-slate-200/80 p-3 space-y-0.5"
+                  >
+                    <dt className="font-mono text-xs font-semibold text-[#0369A1]">
+                      {item.term}
+                    </dt>
+                    <dd className="text-xs text-slate-600 leading-relaxed">
+                      {item.definition}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+
+          {/* Say This in an Interview */}
+          {activeLesson.interviewScript && (
+            <section className="rounded-xl bg-slate-900 text-slate-100 p-5 space-y-2">
+              <h3 className="font-display text-xs font-bold uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
+                <MessageSquareQuote className="w-4 h-4" />
+                <span>How to Say This in an Interview</span>
+              </h3>
+              <p className="text-sm text-slate-100/95 leading-relaxed italic">
+                {activeLesson.interviewScript}
+              </p>
+            </section>
+          )}
 
           {/* Common Interview Pitfalls */}
           <section className="space-y-3 pt-6 border-t border-slate-200">
@@ -363,7 +558,10 @@ export function LessonsView({
           </section>
 
           {/* Interactive Quick Knowledge Check */}
-          <section className="space-y-5 pt-6 border-t border-slate-200">
+          <section
+            id="lesson-quick-check"
+            className="space-y-5 pt-6 border-t border-slate-200 scroll-mt-24"
+          >
             <div>
               <h3 className="font-display text-base font-bold text-slate-950">
                 Quick Knowledge Check
