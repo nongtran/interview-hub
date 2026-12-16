@@ -16,8 +16,9 @@ import type {
   TrackId,
 } from "../types/interview";
 
-const HERO_IMAGE_PATH =
-  "/src/assets/images/hero_systems_blueprint_1796224575341.jpg";
+import heroSystemsBlueprint from "../assets/images/hero_systems_blueprint_1796224575341.jpg";
+
+const HERO_IMAGE_PATH = heroSystemsBlueprint;
 
 interface TracksOverviewProps {
   onLaunchSession: (config: SessionLaunchConfig) => void;

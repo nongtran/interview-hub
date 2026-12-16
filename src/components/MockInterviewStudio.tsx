@@ -32,6 +32,13 @@ import type {
   TrackId,
   TurnFeedback,
 } from "../types/interview";
+import {
+  requestInterviewDebrief,
+  requestInterviewFeedback,
+  requestInterviewHint,
+  requestInterviewStream,
+  requestStartInterview,
+} from "../services/aiClient";
 import { RichMessage } from "../utils/markdown";
 import { formatDuration } from "../utils/storage";
 
@@ -244,22 +251,14 @@ export function MockInterviewStudio({
     );
 
     try {
-      const res = await fetch("/api/interview/start", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          track: config.track,
-          level: config.level,
-          topic: config.customTopic,
-          questionTitle: config.question?.title,
-          questionPrompt: config.question?.prompt,
-          expectedConcepts: config.question?.expectedConcepts || [],
-        }),
+      const data = await requestStartInterview({
+        track: config.track,
+        level: config.level,
+        topic: config.customTopic,
+        questionTitle: config.question?.title,
+        questionPrompt: config.question?.prompt,
+        expectedConcepts: config.question?.expectedConcepts || [],
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Unable to start mock interview session.");
-      }
 
       setQuestionTitle(data.questionTitle || config.question?.title || "Mock Interview");
       setQuestionPrompt(config.question?.prompt || data.openingMessage || "");
@@ -384,22 +383,14 @@ export function MockInterviewStudio({
 
     const feedbackPromise = (async () => {
       try {
-        const res = await fetch("/api/interview/feedback", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            track: activeTrack,
-            level: activeLevel,
-            questionTitle,
-            expectedConcepts,
-            previouslyCovered: coveredConcepts,
-            transcript: updatedTranscript.filter((t) => !t.isHint),
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || "Feedback evaluation failed.");
-        }
+        const data = (await requestInterviewFeedback({
+          track: activeTrack,
+          level: activeLevel,
+          questionTitle,
+          expectedConcepts,
+          previouslyCovered: coveredConcepts,
+          transcript: updatedTranscript.filter((t) => !t.isHint),
+        })) as Record<string, any>;
         const evaluated: TurnFeedback = {
           turnId: candidateTurn.id,
           turnNumber: candidateTurnNumber,
@@ -455,63 +446,26 @@ export function MockInterviewStudio({
       ]);
 
       try {
-        const res = await fetch("/api/interview/respond", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+        let accumulated = "";
+        await requestInterviewStream(
+          {
             track: activeTrack,
             level: activeLevel,
             questionTitle,
             questionPrompt,
             expectedConcepts,
             transcript: updatedTranscript.filter((t) => !t.isHint),
-          }),
-        });
-
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(
-            errData.error || "Failed to stream interviewer response."
-          );
-        }
-
-        const reader = res.body?.getReader();
-        if (!reader) {
-          throw new Error("Streaming response is not available.");
-        }
-
-        const decoder = new TextDecoder();
-        let buffer = "";
-        let accumulated = "";
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-
-          const events = buffer.split("\n\n");
-          buffer = events.pop() || "";
-
-          for (const rawEvent of events) {
-            const line = rawEvent
-              .split("\n")
-              .find((l) => l.startsWith("data: "));
-            if (!line) continue;
-            const payload = JSON.parse(line.slice(6));
-            if (payload.error) {
-              throw new Error(payload.error);
-            }
-            if (payload.chunk) {
-              accumulated += payload.chunk;
-              const snapshot = accumulated;
-              setTranscript((prev) =>
-                prev.map((t) =>
-                  t.id === replyId ? { ...t, content: snapshot } : t
-                )
-              );
-            }
+          },
+          (chunk) => {
+            accumulated += chunk;
+            const snapshot = accumulated;
+            setTranscript((prev) =>
+              prev.map((t) =>
+                t.id === replyId ? { ...t, content: snapshot } : t
+              )
+            );
           }
-        }
+        );
       } catch (err) {
         setTranscript((prev) => prev.filter((t) => t.id !== replyId));
         setErrorMessage(
@@ -532,22 +486,14 @@ export function MockInterviewStudio({
     setIsLoadingHint(true);
     setErrorMessage(null);
     try {
-      const res = await fetch("/api/interview/hint", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          track: activeTrack,
-          level: activeLevel,
-          questionTitle,
-          expectedConcepts,
-          coveredConcepts,
-          transcript: transcript.filter((t) => !t.isHint),
-        }),
+      const data = await requestInterviewHint({
+        track: activeTrack,
+        level: activeLevel,
+        questionTitle,
+        expectedConcepts,
+        coveredConcepts,
+        transcript: transcript.filter((t) => !t.isHint),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Could not load a coaching hint.");
-      }
       if (data.hint) {
         setTranscript((prev) => [
           ...prev,
@@ -579,22 +525,14 @@ export function MockInterviewStudio({
     setErrorMessage(null);
 
     try {
-      const res = await fetch("/api/interview/debrief", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          track: activeTrack,
-          level: activeLevel,
-          questionTitle,
-          transcript: transcript.filter((t) => !t.isHint),
-          turnFeedbacks,
-          durationSeconds: elapsedSeconds,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to generate debrief report.");
-      }
+      const data = (await requestInterviewDebrief({
+        track: activeTrack,
+        level: activeLevel,
+        questionTitle,
+        transcript: transcript.filter((t) => !t.isHint),
+        turnFeedbacks,
+        durationSeconds: elapsedSeconds,
+      })) as Record<string, any>;
 
       const report: DebriefReport = {
         calibration: data.calibration || "Developing",

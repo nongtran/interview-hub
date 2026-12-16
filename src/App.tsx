@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { ApiSettingsModal } from "./components/ApiSettingsModal";
 import { Header } from "./components/Header";
 import { LessonsView } from "./components/LessonsView";
 import { MockInterviewStudio } from "./components/MockInterviewStudio";
@@ -12,6 +13,10 @@ import type {
   SessionLaunchConfig,
   TrackId,
 } from "./types/interview";
+import {
+  getActiveAiMode,
+  type AiConnectionMode,
+} from "./services/aiClient";
 import {
   deleteSession,
   loadCompletedLessons,
@@ -36,6 +41,10 @@ export default function App() {
   );
   const [completedLessonIds, setCompletedLessonIds] = useState<string[]>(() =>
     loadCompletedLessons()
+  );
+  const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
+  const [aiMode, setAiMode] = useState<AiConnectionMode>(() =>
+    getActiveAiMode()
   );
 
   const handleLaunchSession = useCallback((config: SessionLaunchConfig) => {
@@ -88,6 +97,8 @@ export default function App() {
         onNavigate={setActiveTab}
         onQuickStart={handleQuickStart}
         hasActiveSession={hasActiveSession}
+        aiMode={aiMode}
+        onOpenAiSettings={() => setAiSettingsOpen(true)}
       />
 
       <div className="flex-1">
@@ -148,6 +159,12 @@ export default function App() {
           </span>
         </div>
       </footer>
+
+      <ApiSettingsModal
+        open={aiSettingsOpen}
+        onClose={() => setAiSettingsOpen(false)}
+        onSettingsChange={(updated) => setAiMode(getActiveAiMode(updated))}
+      />
     </div>
   );
 }

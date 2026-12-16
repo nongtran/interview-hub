@@ -15,6 +15,7 @@ import type {
   SessionLaunchConfig,
   TrackId,
 } from "../types/interview";
+import { requestLessonAnswer } from "../services/aiClient";
 import { RichMessage } from "../utils/markdown";
 
 interface LessonsViewProps {
@@ -121,20 +122,12 @@ export function LessonsView({
     setIsAskingTutor(true);
     setTutorError(null);
     try {
-      const res = await fetch("/api/lessons/ask", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          lessonTitle: activeLesson.title,
-          track: activeLesson.track,
-          level: activeLesson.level,
-          question: trimmed,
-        }),
+      const data = await requestLessonAnswer({
+        lessonTitle: activeLesson.title,
+        track: activeLesson.track,
+        level: activeLesson.level,
+        question: trimmed,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Unable to fetch explanation.");
-      }
       setTutorReply(data.answer || "");
     } catch (err) {
       setTutorError(
