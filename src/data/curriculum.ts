@@ -497,6 +497,27 @@ export const QUESTION_BANK: InterviewQuestion[] = [
     estimatedMinutes: 30,
   },
   {
+    id: "sd-int-ticket-booking",
+    track: "system-design",
+    level: "intermediate",
+    subtopic: "High-Concurrency Booking",
+    title: "Design a Concert Ticket Booking System (Eras Tour Pre-Sale Scale)",
+    prompt:
+      "Design a ticket booking platform like Ticketmaster capable of surviving a viral pre-sale surge (10M+ waiting fans competing for 70,000 stadium seats). Cover edge defense (CDN, WAF, bot rate limiting), real-time seat availability updates, preventing double-booking under high contention, idempotent checkout with external payment webhooks, and async ticket generation.",
+    interviewerIntent:
+      "Comprehensive end-to-end system design testing networking, caching, ACID seat holds, hot-shard avoidance, idempotency, and event-driven decoupling.",
+    expectedConcepts: [
+      "Edge protection: CDN, Reverse Proxy, WAF, DDoS mitigation & virtual waiting room",
+      "Real-time seat map updates via WebSockets / SSE + Redis Pub-Sub",
+      "ACID seat reservation with short TTL hold & optimistic/pessimistic locking",
+      "Idempotency keys + payment webhooks + message queues with DLQ for post-checkout",
+      "Horizontal scaling of stateless services, sharding without hot-event contention, and Kafka event streaming",
+    ],
+    recommendedLanguage: "architecture",
+    starterTemplate: `1. Traffic Surge & Edge Defense (CDN, WAF, Waiting Room, Rate Limiting):\n\n2. Seat Browsing & Real-Time Availability (Cache-Aside, WebSockets/SSE, Pub-Sub):\n\n3. Seat Hold & Idempotent Checkout (ACID SQL, TTL Locks, Payment Webhooks):\n\n4. Async Fulfillment & Scaling (Queues/DLQ, Kafka, S3 Presigned Ticket URLs):`,
+    estimatedMinutes: 35,
+  },
+  {
     id: "sd-adv-caching-consistency",
     track: "system-design",
     level: "advanced",

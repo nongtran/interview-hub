@@ -403,10 +403,179 @@ export const LESSONS: Lesson[] = [
     linkedQuestionId: "sd-int-url-shortener",
   },
   {
+    id: "lesson-sd-basic-networking-apis",
+    track: "system-design",
+    level: "basic",
+    order: 2,
+    title: "Networking, Proxies, APIs & Real-Time Updates (Ticket Drop Case Study)",
+    subtitle: "DNS, TCP vs UDP/QUIC, HTTPS/TLS, Reverse Proxies, WAF/DDoS, REST, GraphQL, gRPC & WebSockets/SSE",
+    readMinutes: 10,
+    summary:
+      "Using a viral concert ticket booking app (inspired by the 2022 Eras Tour pre-sale overload), trace how a request travels from a fan's phone through DNS, TLS, edge security, and proxies into REST, GraphQL, gRPC, and real-time seat update channels.",
+    keyTakeaways: [
+      "DNS resolves human domains (yourtickets.com) to IP addresses; TCP guarantees ordered delivery (with head-of-line blocking), while UDP prioritizes speed and QUIC (HTTP/3) runs multiplexed, TLS-encrypted streams over UDP without TCP head-of-line blocking.",
+      "Forward proxies sit in front of clients (privacy, outbound filtering); reverse proxies like NGINX sit in front of servers for TLS termination, routing, compression, and load balancing.",
+      "Edge defense layers pair DDoS mitigation (absorbing volumetric floods) with a Web Application Firewall (WAF) that blocks Layer-7 exploits like SQL injection, XSS, and credential-stuffing bots.",
+      "Pick the right API & push protocol: stateless REST (GET /concerts, POST /orders) for public APIs, GraphQL (with DataLoader to prevent N+1 queries) for flexible client views, gRPC + Protobuf for low-latency internal services, SSE for one-way live feeds, WebSockets + Pub-Sub for bi-directional seat maps, and Webhooks for async payment callbacks.",
+    ],
+    sections: [
+      {
+        heading: "1. Client-Server, DNS, Transport (TCP vs UDP/QUIC) & Proxies",
+        body: "When a fan taps yourtickets.com, DNS resolves the domain to an edge IP. HTTPS encrypts HTTP payloads over TLS. Traditional HTTP/1.1 & HTTP/2 run on TCP, where a single dropped packet stalls all multiplexed streams (head-of-line blocking). QUIC (HTTP/3) solves this over UDP with independent streams and faster 0-RTT/1-RTT handshakes. At the server edge, a reverse proxy (e.g., NGINX or Envoy) terminates TLS, enforces WAF rules against SQLi/bot floods, absorbs DDoS spikes, and forwards clean traffic to backend pools.",
+        code: {
+          language: "architecture",
+          snippet: `Fan Phone --[DNS -> IP]--> Edge (DDoS + WAF + CDN)\n                             |-> Reverse Proxy (NGINX / TLS Termination)\n                                   |-> REST API: GET /concerts, POST /orders\n                                   |-> GraphQL (DataLoader batches N+1)\n                                   |-> Internal gRPC + Protobuf (Order -> Inventory)`,
+        },
+      },
+      {
+        heading: "2. Polling, Long Polling, SSE, WebSockets, Pub-Sub & Webhooks",
+        body: "Repeated client polling wastes bandwidth and hammers servers during a ticket drop. Long polling holds a request open until data changes, while Server-Sent Events (SSE) stream one-way server-to-client updates (like waiting-room queue position) over plain HTTP. For interactive live seat maps, WebSockets maintain a full-duplex persistent connection; because fans connect to different app servers, a Pub-Sub broker (e.g., Redis Pub/Sub) broadcasts seat-taken events across all servers. Finally, external payment gateways (Stripe/Adyen) notify your backend asynchronously via signed HTTP Webhooks once a charge settles.",
+      },
+    ],
+    interviewPitfalls: [
+      "Using short polling every 1 second for 2M fans in a ticket queue—creates 2M QPS of mostly empty responses.",
+      "Exposing GraphQL without DataLoader batching or query depth limits, allowing nested queries to trigger N+1 database meltdowns.",
+      "Forgetting to verify webhook signatures (HMAC) or handle out-of-order / duplicate webhook deliveries.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "During a concert ticket pre-sale, which combination best pushes live seat-availability changes to fans connected across 50 stateless WebSocket servers?",
+        options: [
+          "Client polling every 500ms against PostgreSQL",
+          "WebSockets between clients and servers, backed by a Pub-Sub broker to fan out seat updates across all server instances",
+          "HTTP 301 redirects from a CDN",
+          "A forward proxy installed on each fan's phone",
+        ],
+        correctIndex: 1,
+        explanation:
+          "WebSockets maintain low-latency push connections to clients, and Pub-Sub synchronizes seat-state changes across every horizontally scaled WebSocket server.",
+      },
+      {
+        question:
+          "What key networking limitation of HTTP/2 over TCP does QUIC (HTTP/3) eliminate?",
+        options: [
+          "DNS caching",
+          "TLS certificate expiration",
+          "Transport-level head-of-line blocking where one lost packet stalls all multiplexed streams",
+          "REST statelessness",
+        ],
+        correctIndex: 2,
+        explanation:
+          "QUIC runs over UDP with independent per-stream delivery, so packet loss in one stream does not block other streams on the same connection.",
+      },
+    ],
+    linkedQuestionId: "sd-int-ticket-booking",
+  },
+  {
+    id: "lesson-sd-basic-storage-performance",
+    track: "system-design",
+    level: "basic",
+    order: 3,
+    title: "Data Storage, Indexing, Caching, Pagination & Object Storage",
+    subtitle: "SQL (ACID) vs NoSQL, Normalization, B-Trees, Offset vs Cursor Pagination, Redis Cache-Aside, CDNs & S3",
+    readMinutes: 10,
+    summary:
+      "Surviving a 10M-fan pre-sale requires matching each workload to the right storage primitive—ACID SQL for orders, B-tree indexes and cursor pagination for fast queries, Redis cache-aside for hot reads, and CDN + S3 presigned URLs for static media.",
+    keyTakeaways: [
+      "Track latency (especially p99 tail latency, not just averages) and throughput (RPS) to spot bottlenecks before scaling vertically (bigger box) or horizontally (more stateless nodes behind load balancers).",
+      "Choose SQL (ACID: Atomicity, Consistency, Isolation, Durability) for structured transactional data like seat orders and payments; choose NoSQL for flexible schemas, massive write ingestion, or simple key-value access.",
+      "Normalize writes to eliminate duplicate-data anomalies, and selectively denormalize read-heavy views when multi-table JOINs blow your latency budget.",
+      "Prefer cursor (keyset) pagination over OFFSET pagination for large datasets, pair B-tree indexes with Redis cache-aside (TTL + stampede protection), and offload venue maps/ticket PDFs to Object Storage (Amazon S3) with presigned URLs and a CDN.",
+    ],
+    sections: [
+      {
+        heading: "1. SQL vs NoSQL, Normalization & Pagination",
+        body: "Ticket inventory and checkout orders demand strict ACID transactions so two fans never buy Section 104, Row A, Seat 5. Meanwhile, concert metadata, user activity logs, or flexible venue layouts fit NoSQL document or wide-column stores. Normalize core transactional tables to avoid update anomalies, and denormalize only proven read bottlenecks. For browsing 100k+ events, avoid SQL OFFSET (which forces the DB to scan and discard N rows and shifts items when rows are inserted); use cursor/keyset pagination (WHERE (event_date, id) > (:lastDate, :lastId) LIMIT 20) backed by a composite B-tree index.",
+        code: {
+          language: "sql",
+          snippet: `-- Slow at deep pages: scans and discards 100,000 rows\nSELECT id, title, starts_at FROM concerts ORDER BY starts_at, id LIMIT 20 OFFSET 100000;\n\n-- Fast O(log n) cursor (keyset) pagination using composite B-tree index\nCREATE INDEX idx_concerts_starts_id ON concerts (starts_at, id);\nSELECT id, title, starts_at FROM concerts\nWHERE (starts_at, id) > ('2026-07-15T19:00:00Z', 48210)\nORDER BY starts_at, id\nLIMIT 20;`,
+        },
+      },
+      {
+        heading: "2. Latency/p99, Cache-Aside (Redis), CDNs & S3 Presigned URLs",
+        body: "Average latency hides pain—if p99 spikes to 4s during a drop, 1 in 100 fans times out and retries, amplifying load. Use cache-aside with Redis: read cache first, fall back to DB on miss, populate Redis with a jittered TTL, and guard hot keys against cache stampedes. Serve static assets (JS bundles, artist banners, stadium SVG maps) from a CDN edge near users. For large binary uploads or private ticket PDFs, never proxy bytes through app servers—generate short-lived Amazon S3 presigned URLs so clients upload/download directly to Object Storage.",
+      },
+    ],
+    interviewPitfalls: [
+      "Optimizing average latency while ignoring p99 tail latency, which dominates fanout microservice calls.",
+      "Streaming large PDFs or image uploads through application servers instead of issuing S3 presigned URLs.",
+      "Using OFFSET pagination on a rapidly changing feed, causing skipped or duplicated rows for users.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "Why does cursor (keyset) pagination outperform OFFSET pagination on deep pages of a large SQL table?",
+        options: [
+          "Cursor pagination disables B-tree indexes",
+          "OFFSET forces the database to scan and discard all prior rows, whereas cursor pagination jumps directly to the next key in O(log n) via an index",
+          "OFFSET is only supported in NoSQL databases",
+          "Cursor pagination stores the entire table in browser cookies",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Keyset/cursor pagination seeks straight to the last seen indexed value, avoiding linear row scans and preventing drift when new rows are inserted.",
+      },
+    ],
+    linkedQuestionId: "sd-int-url-shortener",
+  },
+  {
+    id: "lesson-sd-int-identity-stateless",
+    track: "system-design",
+    level: "intermediate",
+    order: 4,
+    title: "Identity, AuthN/AuthZ, JWTs, OAuth 2.0 & Stateless Services",
+    subtitle: "Cookies & sessions vs JWTs, OAuth 2.0 + PKCE, OpenID Connect, and horizontal stateless scaling",
+    readMinutes: 9,
+    summary:
+      "Scaling backend services horizontally behind a load balancer requires understanding how identity is verified, how permissions are enforced, and why session state must live outside individual app servers.",
+    keyTakeaways: [
+      "Authentication (AuthN) verifies who the user is; Authorization (AuthZ) verifies what actions/resources they are allowed to access (e.g., RBAC/ABAC).",
+      "Server-side sessions (opaque HttpOnly cookie + Redis lookup) allow instant revocation; stateless JWTs eliminate DB lookups per request but cannot be revoked easily before expiry—keep access tokens short-lived (5–15 min) with rotating refresh tokens.",
+      "OAuth 2.0 handles delegated authorization; PKCE (Proof Key for Code Exchange) protects public clients (SPAs, mobile apps) from authorization code interception; OpenID Connect (OIDC) layers standardized user identity (ID Token) on top of OAuth 2.0.",
+      "Keep application servers stateless by externalizing sessions, shopping carts, and seat holds into Redis/DB so load balancers can route any request to any healthy pod without sticky sessions.",
+    ],
+    sections: [
+      {
+        heading: "1. Sessions vs JWTs & OAuth 2.0 / PKCE / OIDC",
+        body: "With cookie-based sessions, the browser sends an HttpOnly, Secure, SameSite cookie containing an opaque session ID that the backend looks up in Redis—revoking a compromised account is an immediate Redis DEL. With JWTs, the server signs claims (sub, role, exp) asymmetrically (RS256/EdDSA) so any microservice verifies the token locally via public JWKS without hitting an auth DB. When integrating 'Sign in with Google/Apple', use OAuth 2.0 Authorization Code flow with PKCE (code_verifier + SHA-256 code_challenge) plus OpenID Connect (OIDC) to receive a verified ID token.",
+        code: {
+          language: "architecture",
+          snippet: `SPA / Mobile App --[Auth Code + PKCE code_challenge]--> Identity Provider (OIDC)\n                 <--[Auth Code]-------------------------|\n                 --[Auth Code + code_verifier]---------> Token Endpoint\n                 <--[ID Token + Short-Lived JWT + Refresh Token]--\n                 --[Authorization: Bearer <JWT>]-------> API Gateway -> Stateless Services`,
+        },
+      },
+      {
+        heading: "2. Stateless vs Stateful Services",
+        body: "If a checkout server stores a fan's seat cart in local JVM memory (stateful), scaling down or crashing that node loses the cart and forces sticky sessions on the load balancer (causing uneven traffic hot spots). Externalizing ephemeral state to Redis and durable state to PostgreSQL makes app tiers stateless—allowing instant horizontal autoscaling, zero-downtime rolling deploys, and effortless failover.",
+      },
+    ],
+    interviewPitfalls: [
+      "Storing JWTs in localStorage on high-security apps where any XSS vulnerability can exfiltrate tokens (prefer HttpOnly Secure cookies or BFF pattern).",
+      "Issuing 30-day stateless JWTs with no revocation strategy when a user logs out or changes their password.",
+      "Confusing OAuth 2.0 (delegated authorization) with authentication—always mention OpenID Connect (OIDC) for identity.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "Why is PKCE (Proof Key for Code Exchange) required for OAuth 2.0 flows in SPAs and mobile apps?",
+        options: [
+          "To compress JWT headers",
+          "Because public clients cannot safely store a client_secret, so PKCE binds the token exchange to the original caller via a cryptographic code_verifier",
+          "To replace HTTPS with plain HTTP",
+          "To store user passwords inside cookies",
+        ],
+        correctIndex: 1,
+        explanation:
+          "PKCE ensures that even if an attacker intercepts the authorization code on redirect, they cannot exchange it for tokens without the original code_verifier.",
+      },
+    ],
+    linkedQuestionId: "sd-int-ticket-booking",
+  },
+  {
     id: "lesson-sd-int-ratelimit-events",
     track: "system-design",
     level: "intermediate",
-    order: 2,
+    order: 5,
     title: "Distributed Rate Limiting, Redis Atomicity & Event Fan-Out",
     subtitle: "Token Bucket vs Sliding Window, atomic Lua scripts, and priority queues",
     readMinutes: 9,
@@ -454,10 +623,75 @@ export const LESSONS: Lesson[] = [
     linkedQuestionId: "sd-int-rate-limiter",
   },
   {
+    id: "lesson-sd-int-distributed-reliability",
+    track: "system-design",
+    level: "intermediate",
+    order: 6,
+    title: "Replication, Sharding, CAP Theorem, Queues & Kafka Event Streaming",
+    subtitle: "Hot shards, CP vs AP trade-offs, microservices + API gateway, DLQs, idempotency keys & event logs",
+    readMinutes: 10,
+    summary:
+      "When a single database or monolith hits its ceiling during a massive ticket pre-sale, distributed reliability depends on smart replication, shard-key selection, CAP-aware consistency, asynchronous queues with DLQs, and durable Kafka event streams.",
+    keyTakeaways: [
+      "Leader-follower replication scales reads and provides failover (watch for replication lag on read-your-own-writes); sharding partitions writes horizontally—choose shard keys carefully to avoid hot shards (e.g., sharding purely by concert_id melts one shard during a Taylor Swift drop).",
+      "Under the CAP theorem, when a network partition (P) happens, choose CP (strong consistency, rejecting ambiguous writes) for seat booking & payments, and AP (high availability with eventual consistency) for browsing concert pages or reviews.",
+      "Decompose into independent microservices behind an API Gateway (auth, routing, token-bucket bot rate limiting) only where team autonomy or independent scaling warrants the distributed overhead.",
+      "Move slow post-checkout tasks (confirmation emails, QR ticket PDFs, analytics) onto Message Queues with Dead-Letter Queues (DLQs) for poison messages, guard retries with Idempotency Keys, and use Kafka event streaming when multiple consumer groups need durable, replayable event logs.",
+    ],
+    sections: [
+      {
+        heading: "1. Replication, Hot Shards & CAP Trade-Offs",
+        body: "Read replicas absorb concert-browsing reads, while primary nodes handle seat reservations. If you shard the orders table by concert_id, 100% of Eras Tour writes land on one hot shard while other shards sit idle. Fix hot shards by using a composite shard key like (concert_id, section_id) or hashing by user_id/order_id. During a datacenter network partition, apply CAP pragmatically per subsystem: seat allocation stays CP (never double-sell a seat), while catalog browsing stays AP (serve slightly stale cached pages rather than an outage).",
+      },
+      {
+        heading: "2. Queues + DLQ, Idempotency Keys & Kafka Event Streaming",
+        body: "Keep POST /orders fast by committing the seat reservation and returning 202/200, then publishing an OrderConfirmed event. Traditional message queues (SQS/RabbitMQ) route work to competing workers and move repeatedly failing jobs to a Dead-Letter Queue (DLQ) for inspection. Because mobile networks drop responses, clients send an Idempotency-Key header so retries return the original order instead of charging twice. When multiple downstream systems (Email, Fraud Detection, Real-Time Analytics, Warehouse) all need the same immutable event stream with independent offsets and replay, use Apache Kafka.",
+        code: {
+          language: "architecture",
+          snippet: `POST /orders (Idempotency-Key: uuid-123)\n  -> API Gateway (Token Bucket Bot Limit)\n  -> Order Service (ACID Seat Hold + Idempotency Table)\n  -> Kafka Topic: orders.confirmed (Partitioned, Durable, Replayable)\n       |-> Consumer Group A: Ticket PDF + S3 + Email (with DLQ on failure)\n       |-> Consumer Group B: Real-Time Analytics / ClickHouse\n       |-> Consumer Group C: Anti-Scalping Fraud Detection`,
+        },
+      },
+    ],
+    interviewPitfalls: [
+      "Sharding exclusively by concert_id or celebrity_id without addressing hot-shard skew.",
+      "Claiming a system achieves all three of C, A, and P simultaneously during a network partition.",
+      "Sending emails or generating PDFs synchronously inside the checkout HTTP request.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "Why does sharding a ticket-booking database solely by concert_id fail during a mega-star pre-sale?",
+        options: [
+          "SQL databases do not support integer shard keys",
+          "All write traffic for the viral concert concentrates on a single hot shard while other shards remain underutilized",
+          "It disables TLS encryption",
+          "It prevents using a CDN",
+        ],
+        correctIndex: 1,
+        explanation:
+          "A single viral event creates extreme write skew on one partition; adding section_id or hashing by order/seat distributes write load across shards.",
+      },
+      {
+        question:
+          "When is Apache Kafka preferred over a simple point-to-point message queue?",
+        options: [
+          "When you need multiple independent consumer groups to read and replay the same durable ordered stream of events",
+          "When you want to replace HTTPS between browsers and servers",
+          "When you need sub-millisecond SQL JOINs",
+          "When messages should disappear immediately after a single read with zero retention",
+        ],
+        correctIndex: 0,
+        explanation:
+          "Kafka persists an append-only partitioned log so independent consumer groups track their own offsets and can replay historical events.",
+      },
+    ],
+    linkedQuestionId: "sd-int-notifications",
+  },
+  {
     id: "lesson-sd-adv-consistency-cache",
     track: "system-design",
     level: "advanced",
-    order: 3,
+    order: 7,
     title: "Financial Consistency, Double-Entry Ledgers & Cache Stampedes",
     subtitle: "Idempotency state machines, sub-ledger sharding, and singleflight caching",
     readMinutes: 10,
@@ -499,6 +733,58 @@ export const LESSONS: Lesson[] = [
       },
     ],
     linkedQuestionId: "sd-adv-payment-ledger",
+  },
+  {
+    id: "lesson-sd-adv-cloud-infra-events",
+    track: "system-design",
+    level: "advanced",
+    order: 8,
+    title: "Containers, Kubernetes, Autoscaling, Service Discovery & Edge Compute",
+    subtitle: "Docker/K8s orchestration, autoscaling signals, serverless vs edge functions & full pre-sale blueprint",
+    readMinutes: 10,
+    summary:
+      "Connect modern cloud-native infrastructure—Docker containers, Kubernetes orchestration, predictive autoscaling, service discovery, and serverless/edge compute—into a complete blueprint that survives 100x traffic spikes.",
+    keyTakeaways: [
+      "Containers (Docker) package immutable app + runtime dependencies; Kubernetes orchestrates scheduling, self-healing restarts, rolling deploys, and health probes (liveness vs readiness) across nodes.",
+      "Autoscaling (HPA/KEDA) should trigger on leading signals—request rate, p99 latency, or Kafka/SQS queue depth—not just lagging CPU, and scheduled events like a 10:00 AM ticket drop require pre-warming.",
+      "Service Discovery (Kubernetes DNS, Consul, or Envoy service mesh) dynamically tracks ephemeral pod IPs as instances scale up, crash, and reschedule.",
+      "Use Serverless functions for bursty, spiky async handlers (e.g., webhook processors, ticket PDF generation) and Edge Functions (Cloudflare Workers / Vercel Edge) for ultra-low-latency auth checks, geo-routing, and virtual waiting rooms right next to the user.",
+    ],
+    sections: [
+      {
+        heading: "1. Containers, Kubernetes, Autoscaling & Service Discovery",
+        body: "Docker guarantees the exact same binary runs from laptop to production. Kubernetes schedules container pods across availability zones, routes traffic only to pods passing readiness probes, and replaces crashed pods automatically. Because pod IPs are ephemeral, internal callers never hardcode IPs—they call logical service names resolved via Service Discovery (CoreDNS / service mesh sidecars). For autoscaling, CPU reacts too slowly for a 10x spike in 3 seconds: combine scheduled pre-scaling before a ticket drop with KEDA/HPA scaling on queue lag and in-flight requests.",
+      },
+      {
+        heading: "2. Serverless, Edge Functions & Full Pre-Sale Blueprint",
+        body: "Long-running Kubernetes pods avoid cold starts and optimize steady baseline cost, whereas Serverless functions scale to zero for sporadic workloads (like payment webhook handlers or S3 PDF generators) at the trade-off of cold-start latency and execution time limits. Edge Functions run lightweight V8 isolates in 100+ global PoPs (<10ms latency) to enforce virtual waiting-room tokens, bot checks, and A/B routing before traffic ever reaches your origin region.",
+        code: {
+          language: "architecture",
+          snippet: `Global Users -> DNS -> CDN + DDoS/WAF + Edge Function (Virtual Waiting Room Token)\n                         |-> Reverse Proxy / API Gateway (JWT + Token Bucket)\n                         |-> Kubernetes Stateless Services (Service Discovery + Pre-Warmed HPA)\n                               |-> Redis Cluster (Cache-Aside + Pub-Sub + 10-min Seat Hold)\n                               |-> Sharded SQL Primary (ACID Orders + Idempotency Keys)\n                               |-> Kafka -> Serverless Workers -> S3 Presigned Ticket PDF`,
+        },
+      },
+    ],
+    interviewPitfalls: [
+      "Relying solely on reactive CPU autoscaling for a scheduled 10:00 AM ticket drop—pods take 30–90s to spin up while the system melts in the first 5 seconds.",
+      "Hardcoding microservice IPs instead of using service discovery with readiness-probe health checks.",
+      "Putting long-running stateful WebSocket connections on short-lived serverless functions instead of persistent container pools.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "Why is reactive CPU-based autoscaling alone insufficient for a scheduled viral concert ticket drop?",
+        options: [
+          "Kubernetes cannot monitor CPU usage",
+          "Traffic spikes 100x in seconds, faster than container provisioning and warmup, so you need scheduled pre-warming plus edge waiting rooms",
+          "CPU usage never increases during HTTP traffic",
+          "Service discovery disables autoscaling",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Spinning up new pods and warming JIT/connection pools takes tens of seconds; pre-warming capacity and smoothing bursts with an edge virtual waiting room prevents instant overload.",
+      },
+    ],
+    linkedQuestionId: "sd-int-ticket-booking",
   },
 
   // ===================== ALGORITHMS =====================
