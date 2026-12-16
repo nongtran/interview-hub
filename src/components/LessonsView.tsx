@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Circle,
+  ExternalLink,
   Loader2,
   Play,
   Send,
@@ -498,6 +499,29 @@ export function LessonsView({
               </div>
             )}
           </section>
+
+          {/* Reference Sources */}
+          {activeLesson.references && activeLesson.references.length > 0 && (
+            <section className="space-y-2.5 pt-6 border-t border-slate-200">
+              <h3 className="font-display text-xs font-bold uppercase tracking-wider text-slate-500">
+                Reference Sources
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {activeLesson.references.map((ref) => (
+                  <a
+                    key={ref.url}
+                    href={ref.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono text-slate-700 bg-slate-50 hover:bg-sky-50 hover:text-[#0369A1] border border-slate-200 hover:border-sky-200 rounded-lg transition-colors"
+                  >
+                    <span>{ref.label}</span>
+                    <ExternalLink className="w-3 h-3 shrink-0" />
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Transition Footer -> Start Mock Interview */}
           <footer className="pt-6 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

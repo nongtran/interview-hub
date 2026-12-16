@@ -16,6 +16,11 @@ export interface LessonQuizItem {
   explanation: string;
 }
 
+export interface LessonReference {
+  label: string;
+  url: string;
+}
+
 export interface Lesson {
   id: string;
   track: TrackId;
@@ -30,6 +35,7 @@ export interface Lesson {
   interviewPitfalls: string[];
   quickCheck: LessonQuizItem[];
   linkedQuestionId: string;
+  references?: LessonReference[];
 }
 
 export const LESSONS: Lesson[] = [
@@ -380,6 +386,14 @@ export const LESSONS: Lesson[] = [
         heading: "2. Collision-Free Short Key Generation",
         body: "Instead of hashing the URL and retrying on collisions, allocate non-overlapping numeric counter ranges per app server (via ZooKeeper/etcd or DB sequence) and encode IDs in Base62 (7 chars = 62^7 = 3.5 trillion unique keys).",
       },
+      {
+        heading: "3. Latency Numbers & Availability Nines Cheat Sheet",
+        body: "Back-of-the-envelope design relies on order-of-magnitude hardware realities: reading from RAM (~100 ns) is ~1,000x faster than NVMe SSD (~100 µs) and ~1,000,000x faster than a cross-continent network round-trip (~150 ms). Similarly, jumping from 99.9% (8.76 hours downtime/year) to 99.99% (52.6 minutes/year) requires automated multi-AZ failover and zero-downtime deploys.",
+        code: {
+          language: "architecture",
+          snippet: `L1 cache ref: ~1 ns        | RAM read: ~100 ns       | Redis (same AZ): ~0.5–1 ms\nNVMe SSD read: ~100 µs     | Disk seek: ~5–10 ms     | Cross-region RTT: ~100–150 ms\n\n99.9%  (3 nines) = 8.76 hrs/yr downtime | 1M req/day  ≈ 12 QPS\n99.99% (4 nines) = 52.6 min/yr downtime | 100M req/day ≈ 1,150 QPS`,
+        },
+      },
     ],
     interviewPitfalls: [
       "Jumping straight into drawing boxes without clarifying QPS, read/write ratio, or latency SLA.",
@@ -401,6 +415,16 @@ export const LESSONS: Lesson[] = [
       },
     ],
     linkedQuestionId: "sd-int-url-shortener",
+    references: [
+      {
+        label: "donnemartin/system-design-primer",
+        url: "https://github.com/donnemartin/system-design-primer",
+      },
+      {
+        label: "ashishps1/awesome-system-design-resources",
+        url: "https://github.com/ashishps1/awesome-system-design-resources",
+      },
+    ],
   },
   {
     id: "lesson-sd-basic-networking-apis",
@@ -466,6 +490,16 @@ export const LESSONS: Lesson[] = [
       },
     ],
     linkedQuestionId: "sd-int-ticket-booking",
+    references: [
+      {
+        label: "ByteByteGoHq/system-design-101",
+        url: "https://github.com/ByteByteGoHq/system-design-101",
+      },
+      {
+        label: "binhnguyennus/awesome-scalability",
+        url: "https://github.com/binhnguyennus/awesome-scalability",
+      },
+    ],
   },
   {
     id: "lesson-sd-basic-storage-performance",
@@ -570,6 +604,16 @@ export const LESSONS: Lesson[] = [
       },
     ],
     linkedQuestionId: "sd-int-ticket-booking",
+    references: [
+      {
+        label: "ByteByteGoHq/system-design-101",
+        url: "https://github.com/ByteByteGoHq/system-design-101",
+      },
+      {
+        label: "binhnguyennus/awesome-scalability",
+        url: "https://github.com/binhnguyennus/awesome-scalability",
+      },
+    ],
   },
   {
     id: "lesson-sd-int-ratelimit-events",
@@ -686,12 +730,209 @@ export const LESSONS: Lesson[] = [
       },
     ],
     linkedQuestionId: "sd-int-notifications",
+    references: [
+      {
+        label: "karanpratapsingh/system-design",
+        url: "https://github.com/karanpratapsingh/system-design",
+      },
+      {
+        label: "ByteByteGoHq/system-design-101",
+        url: "https://github.com/ByteByteGoHq/system-design-101",
+      },
+    ],
+  },
+  {
+    id: "lesson-sd-int-distributed-primitives",
+    track: "system-design",
+    level: "intermediate",
+    order: 7,
+    title: "Consistent Hashing, Distributed Locking & Consensus",
+    subtitle: "Virtual nodes, Bloom filters, Raft/Paxos, Gossip, Merkle trees & fencing tokens",
+    readMinutes: 10,
+    summary:
+      "Beneath every horizontally scalable database, cache cluster, and coordinator sits a small set of battle-tested distributed primitives. Master these to answer deep-dive follow-ups with confidence.",
+    keyTakeaways: [
+      "Consistent hashing maps keys and nodes onto a hash ring so adding/removing a node only remaps ~K/N keys; virtual nodes prevent uneven skew and hotspots.",
+      "Bloom filters answer 'definitely not in set' or 'probably in set' in O(k) time and tiny RAM—used by Cassandra/RocksDB to skip disk reads for missing keys and by crawlers for URL deduplication.",
+      "Consensus algorithms (Raft, Paxos) elect a single leader and replicate an ordered log across a majority quorum (2f + 1 nodes tolerate f failures) for metadata stores like etcd and ZooKeeper.",
+      "Distributed locks (Redis SET NX PX / Redlock / ZooKeeper) require monotonic fencing tokens checked by the storage layer so a GC-paused client with an expired lease cannot overwrite newer writes.",
+    ],
+    sections: [
+      {
+        heading: "1. Consistent Hashing, Gossip & Merkle Trees",
+        body: "Modulo hashing (hash(key) % N) remaps nearly every key whenever N changes, causing catastrophic cache misses. Consistent hashing places nodes on a 0..2^32-1 ring with 100–200 virtual nodes per physical server so load spreads evenly and failover shifts only a small slice to neighboring nodes. In leaderless clusters (Dynamo/Cassandra), nodes detect peer failures via decentralized Gossip protocols and reconcile diverging replicas efficiently using Merkle Trees (hash trees that pinpoint differing key ranges without transferring entire tables).",
+        code: {
+          language: "architecture",
+          snippet: `Consistent Hash Ring (with Virtual Nodes):\n  Key "user:42" -> hash() -> clockwise to Node B (vnode #17)\n  Replicate to next 2 distinct physical nodes (Node C, Node A)\n\nDistributed Lock Safety:\n  Client 1 acquires Lock (token=33) -> pauses in GC -> Lock expires\n  Client 2 acquires Lock (token=34) -> writes to DB (last_token=34)\n  Client 1 wakes up -> sends write(token=33) -> DB REJECTS (33 < 34)`,
+        },
+      },
+      {
+        heading: "2. Raft Consensus vs Leaderless Quorums",
+        body: "Use Raft/Paxos (CP) for small, critical coordination state—cluster membership, shard maps, leader election, and configuration (etcd, Consul, ZooKeeper). Use leaderless quorums (W + R > N) when high write availability across regions matters more than single-leader linearizability.",
+      },
+    ],
+    interviewPitfalls: [
+      "Using consistent hashing without virtual nodes—causes severe load imbalance when cluster sizes are small or hardware is heterogeneous.",
+      "Claiming Redis SET NX EX alone guarantees mutual exclusion without fencing tokens when a lock holder experiences a long GC pause or network delay.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "Why do distributed storage systems pair distributed locks with monotonic fencing tokens?",
+        options: [
+          "To compress network packets between replicas",
+          "To prevent a paused client whose lock lease expired from applying a stale write after a new lock holder has already written",
+          "To eliminate the need for TLS certificates",
+          "To replace B-tree indexes with hash tables",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Even with lock TTLs, a client can stall before its write reaches storage; checking a monotonically increasing fencing token at the storage layer blocks stale writes.",
+      },
+    ],
+    linkedQuestionId: "sd-adv-kv-store",
+    references: [
+      {
+        label: "karanpratapsingh/system-design",
+        url: "https://github.com/karanpratapsingh/system-design",
+      },
+      {
+        label: "InterviewReady/system-design-resources",
+        url: "https://github.com/InterviewReady/system-design-resources",
+      },
+    ],
+  },
+  {
+    id: "lesson-sd-int-resiliency-observability",
+    track: "system-design",
+    level: "intermediate",
+    order: 8,
+    title: "Resiliency Patterns, Saga/Outbox & Observability",
+    subtitle: "Circuit Breaker, Bulkhead, Backoff+Jitter, Load Shedding, Transactional Outbox & OpenTelemetry",
+    readMinutes: 9,
+    summary:
+      "Production systems fail in partial, noisy ways—slow downstreams, retry storms, and dual-write bugs. Learn the resiliency and observability patterns highlighted across large-scale architecture war stories.",
+    keyTakeaways: [
+      "Always pair retries with exponential backoff + jitter; blind immediate retries turn a brief blip into a self-inflicted DDoS retry storm.",
+      "Circuit Breakers fail fast when a dependency's error rate spikes; Bulkheads isolate thread/connection pools per dependency so one slow partner never exhausts threads for the whole service.",
+      "Avoid distributed 2-Phase Commit (2PC) across microservices—use the Transactional Outbox pattern (DB commit + outbox row -> CDC/poller -> Kafka) and Saga compensating transactions for multi-service workflows.",
+      "Instrument the three pillars of observability (Structured Logs, Golden-Signal Metrics: Latency/Traffic/Errors/Saturation, and Distributed Traces with traceparent propagation) before scaling out.",
+    ],
+    sections: [
+      {
+        heading: "1. Preventing Cascading Failures (Circuit Breaker, Bulkhead & Load Shedding)",
+        body: "When a downstream payment or recommendation service slows from 20ms to 10s, caller threads pile up until the upstream API collapses too. Set strict per-hop timeouts, wrap calls in a Circuit Breaker (Closed -> Open -> Half-Open probe), isolate pools with Bulkheads, and apply priority Load Shedding (drop non-critical analytics or recommendations first to keep checkout alive under extreme overload).",
+      },
+      {
+        heading: "2. Transactional Outbox & Saga Pattern",
+        body: "Updating PostgreSQL and then calling kafka.send() is a classic dual-write bug: if the process crashes between the two, your DB and event stream diverge forever. Instead, write the domain change and an outbox_events row inside the same local ACID transaction; Debezium CDC or a relay worker publishes the outbox row to Kafka with at-least-once delivery. For multi-service workflows (Reserve Inventory -> Charge Card -> Issue Ticket), coordinate a Saga with explicit compensating actions on failure.",
+        code: {
+          language: "architecture",
+          snippet: `BEGIN TX (PostgreSQL)\n  INSERT INTO orders (...) VALUES (...);\n  INSERT INTO outbox_events (id, aggregate_id, type, payload) VALUES (...);\nCOMMIT TX\n  -> Debezium CDC reads WAL -> publishes to Kafka (exactly-once/at-least-once)\n  -> Downstream consumers deduplicate via event_id`,
+        },
+      },
+    ],
+    interviewPitfalls: [
+      "Retrying non-idempotent POST requests without an idempotency key or jitter.",
+      "Writing to a relational DB and publishing to Kafka in two separate calls without a Transactional Outbox.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "What problem does the Transactional Outbox pattern solve in event-driven microservices?",
+        options: [
+          "It replaces HTTPS with gRPC",
+          "It eliminates the dual-write race where a database commit succeeds but the subsequent message-broker publish fails",
+          "It removes the need for primary keys",
+          "It compresses Kafka partitions by 90%",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Writing domain state and the outbox event in the same local ACID transaction guarantees the event is never lost if the service crashes right after committing.",
+      },
+    ],
+    linkedQuestionId: "sd-int-notifications",
+    references: [
+      {
+        label: "binhnguyennus/awesome-scalability",
+        url: "https://github.com/binhnguyennus/awesome-scalability",
+      },
+      {
+        label: "ashishps1/awesome-system-design-resources",
+        url: "https://github.com/ashishps1/awesome-system-design-resources",
+      },
+    ],
+  },
+  {
+    id: "lesson-sd-int-feeds-chat-geo",
+    track: "system-design",
+    level: "intermediate",
+    order: 9,
+    title: "Social Feeds, Real-Time Chat & Geospatial Search",
+    subtitle: "Hybrid fan-out (celebrity problem), WebSocket chat presence, Quadtree/Geohash/H3 & Trie/Inverted Index",
+    readMinutes: 10,
+    summary:
+      "Master the four most frequently asked intermediate HLD architectures—News Feeds, Chat, Geospatial Dispatch, and Typeahead/Full-Text Search—by understanding the exact data-structure trade-off behind each.",
+    keyTakeaways: [
+      "Social Feeds (Twitter/Instagram): Fan-out on write gives O(1) timeline reads via Redis, while fan-out on read avoids 50M-write storms for celebrities—production systems use Hybrid Fan-out.",
+      "Real-Time Chat (WhatsApp/Slack): Maintain persistent WebSocket gateways mapped in a Redis connection registry, persist ordered messages in a wide-column store (Cassandra) keyed by (channel_id, msg_id), and throttle presence heartbeats.",
+      "Geospatial Dispatch (Uber/DoorDash): Geohash encodes lat/lng into a prefix string (fast Redis GEO, watch boundary neighbors); Quadtrees split dense cities dynamically; Uber H3 hexagonal cells give uniform neighbor distances.",
+      "Search & Autocomplete: Tries (prefix trees with cached top-k suggestions) power sub-50ms typeahead, while Inverted Indexes (Elasticsearch/OpenSearch) power full-text search with BM25 ranking.",
+    ],
+    sections: [
+      {
+        heading: "1. Hybrid Fan-Out Feeds & Persistent Chat Gateways",
+        body: "When a regular user posts, async Kafka workers push the post ID into each follower's Redis home timeline (fan-out on write). When a celebrity with 40M followers posts, skip fan-out on write; instead, at timeline read time, merge the user's precomputed Redis feed with the latest posts from the few celebrities they follow. For chat, WebSocket gateways hold stateful TCP sockets while backend message services remain stateless—looking up recipient_id -> gateway_node in Redis and pushing over internal pub-sub or gRPC.",
+      },
+      {
+        heading: "2. Geospatial Indexing (Geohash vs Quadtree vs H3) & Search",
+        body: "For 2M drivers pinging GPS every 4 seconds (500k writes/sec), updating an R-tree on disk is too slow. Keep live driver coordinates in memory (sharded by city/region) using Geohash or H3 hexagonal grid cells, querying the target cell plus its immediate neighbors to avoid edge misses, then acquire an atomic lock on the matched driver during offer dispatch.",
+        code: {
+          language: "architecture",
+          snippet: `News Feed Read:  User -> Timeline Service -> Redis (Precomputed IDs) + Merge Celebrity Posts -> Hydrate\nGeospatial Ping: Driver (4s GPS) -> Ingestion Gateway -> Regional In-Memory H3/Geohash Index\n                                                       |-> Async Kafka -> Trip History DB`,
+        },
+      },
+    ],
+    interviewPitfalls: [
+      "Choosing pure fan-out on write for a social network without addressing celebrity accounts (write amplification).",
+      "Querying only a single Geohash cell without checking the 8 surrounding neighbor cells near cell borders.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "How does a hybrid fan-out social feed solve the 'celebrity problem' (users with tens of millions of followers)?",
+        options: [
+          "By disallowing celebrities from posting",
+          "By pushing normal users' posts on write to follower caches, while pulling and merging celebrity posts at timeline read time",
+          "By running a full table scan on PostgreSQL for every user",
+          "By caching the entire database in browser localStorage",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Hybrid fan-out keeps reads fast for the 99% case while preventing massive write storms whenever a mega-follower account posts.",
+      },
+    ],
+    linkedQuestionId: "sd-int-news-feed",
+    references: [
+      {
+        label: "checkcheckzz/system-design-interview",
+        url: "https://github.com/checkcheckzz/system-design-interview",
+      },
+      {
+        label: "ByteByteGoHq/system-design-101",
+        url: "https://github.com/ByteByteGoHq/system-design-101",
+      },
+      {
+        label: "donnemartin/system-design-primer",
+        url: "https://github.com/donnemartin/system-design-primer",
+      },
+    ],
   },
   {
     id: "lesson-sd-adv-consistency-cache",
     track: "system-design",
     level: "advanced",
-    order: 7,
+    order: 10,
     title: "Financial Consistency, Double-Entry Ledgers & Cache Stampedes",
     subtitle: "Idempotency state machines, sub-ledger sharding, and singleflight caching",
     readMinutes: 10,
@@ -733,12 +974,22 @@ export const LESSONS: Lesson[] = [
       },
     ],
     linkedQuestionId: "sd-adv-payment-ledger",
+    references: [
+      {
+        label: "ByteByteGoHq/system-design-101",
+        url: "https://github.com/ByteByteGoHq/system-design-101",
+      },
+      {
+        label: "binhnguyennus/awesome-scalability",
+        url: "https://github.com/binhnguyennus/awesome-scalability",
+      },
+    ],
   },
   {
     id: "lesson-sd-adv-cloud-infra-events",
     track: "system-design",
     level: "advanced",
-    order: 8,
+    order: 11,
     title: "Containers, Kubernetes, Autoscaling, Service Discovery & Edge Compute",
     subtitle: "Docker/K8s orchestration, autoscaling signals, serverless vs edge functions & full pre-sale blueprint",
     readMinutes: 10,
@@ -785,6 +1036,205 @@ export const LESSONS: Lesson[] = [
       },
     ],
     linkedQuestionId: "sd-int-ticket-booking",
+    references: [
+      {
+        label: "ByteByteGoHq/system-design-101",
+        url: "https://github.com/ByteByteGoHq/system-design-101",
+      },
+      {
+        label: "binhnguyennus/awesome-scalability",
+        url: "https://github.com/binhnguyennus/awesome-scalability",
+      },
+    ],
+  },
+  {
+    id: "lesson-sd-adv-storage-media-engines",
+    track: "system-design",
+    level: "advanced",
+    order: 12,
+    title: "Storage Engines (LSM vs B-Tree), Video Streaming & Web Crawlers",
+    subtitle: "WAL/MemTable/SSTable, quorum tuning, DAG video transcoding (HLS/DASH) & polite URL frontiers",
+    readMinutes: 10,
+    summary:
+      "Staff-level interviews regularly drill beneath APIs into disk storage engines, high-bandwidth video transcoding pipelines, and planet-scale crawling architectures.",
+    keyTakeaways: [
+      "B-Trees (PostgreSQL/MySQL) update fixed-size pages in place—great for predictable read latency and range scans; LSM-Trees (RocksDB/Cassandra) append to a WAL + in-memory MemTable and flush immutable sorted SSTables—great for massive sequential write throughput.",
+      "In Dynamo-style KV stores, tuning N (replicas), W (write quorum), and R (read quorum) lets you trade latency for consistency: W + R > N guarantees read/write overlap; sloppy quorums + hinted handoff preserve availability during node outages.",
+      "Video platforms (YouTube/Netflix) split uploaded videos into GOPs and run parallel DAG transcoding into multiple resolutions/codecs (HLS/MPEG-DASH) so players switch bitrates dynamically, pushing hot videos proactively to ISP edge CDN PoPs.",
+      "Web Crawlers separate priority queues (freshness/importance) from per-host politeness queues (rate limiting per domain), cache DNS locally, deduplicate URLs with Bloom Filters, and detect near-duplicate pages with SimHash.",
+    ],
+    sections: [
+      {
+        heading: "1. B-Tree vs LSM-Tree Storage Engines",
+        body: "Every write in an LSM-Tree appends sequentially to a Write-Ahead Log (durability) and inserts into a sorted MemTable (Red-Black/SkipList). When full, it flushes to an immutable disk SSTable. Background compaction merges SSTables and removes tombstones, while per-SSTable Bloom Filters avoid scanning files that do not contain a requested key. Choose B-Trees for read-heavy OLTP with strict transactional locks; choose LSM-Trees for write-heavy telemetry, chat logs, and time-series stores.",
+      },
+      {
+        heading: "2. Parallel Video Transcoding (DAG) & Adaptive Bitrate Streaming",
+        body: "A single 4K 1-hour video takes hours to encode serially. Instead, clients upload resumable chunks directly to Object Storage via presigned URLs. A DAG scheduler splits the video into independent Group-of-Pictures (GOP) segments, encodes each segment across worker pools into 1080p/720p/480p H.264/AV1 renditions in parallel, generates HLS/DASH manifest playlists, and serves chunks through a multi-tier CDN.",
+        code: {
+          language: "architecture",
+          snippet: `LSM Write Path:  PUT(k,v) -> Append WAL -> MemTable -> Flush SSTable -> Async Compaction\nVideo Pipeline:  Upload (Presigned S3) -> Split GOPs -> Parallel Transcode DAG -> HLS/DASH -> Edge CDN`,
+        },
+      },
+    ],
+    interviewPitfalls: [
+      "Ignoring compaction write/read amplification when recommending LSM-Tree stores for read-heavy workloads.",
+      "Routing raw gigabyte video uploads through stateless API servers instead of resumable direct-to-S3 multipart uploads.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "Why do write-heavy databases like Cassandra and RocksDB use LSM-Trees instead of B-Trees?",
+        options: [
+          "LSM-Trees do not need disk storage",
+          "They convert random writes into fast sequential appends (WAL + MemTable flushes), dramatically increasing write throughput",
+          "B-Trees cannot support primary keys",
+          "LSM-Trees guarantee zero background compaction overhead",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Sequential appends to a WAL and in-memory MemTable avoid expensive random in-place disk page updates required by B-Trees.",
+      },
+    ],
+    linkedQuestionId: "sd-adv-video-streaming",
+    references: [
+      {
+        label: "donnemartin/system-design-primer",
+        url: "https://github.com/donnemartin/system-design-primer",
+      },
+      {
+        label: "ByteByteGoHq/system-design-101",
+        url: "https://github.com/ByteByteGoHq/system-design-101",
+      },
+      {
+        label: "InterviewReady/system-design-resources",
+        url: "https://github.com/InterviewReady/system-design-resources",
+      },
+    ],
+  },
+  {
+    id: "lesson-sd-adv-ml-systems",
+    track: "system-design",
+    level: "advanced",
+    order: 13,
+    title: "Production ML Systems Design (Feature Stores to Drift)",
+    subtitle: "Framing ML problems, Retrieval -> Ranking funnels, Feature Store parity, Shadow/Canary & Drift",
+    readMinutes: 10,
+    summary:
+      "Inspired by Chip Huyen's ML Systems Design curriculum, learn how to architect end-to-end production ML pipelines—from deciding when ML is needed to preventing training-serving skew and catching live drift.",
+    keyTakeaways: [
+      "Always align business metrics (revenue, retention, session length) with offline ML metrics (AUC, NDCG@k, Precision/Recall) and verify whether a simpler heuristic baseline beats ML for v1.",
+      "Large-scale recommendation & search systems use a multi-stage funnel to stay under 150ms: Candidate Generation (Two-Tower + ANN vector index: 10M -> 500) -> Deep Ranking (500 -> 50) -> Business/Diversity Re-ranking (50 -> 20).",
+      "Training-serving skew occurs when offline training features differ from online serving transformations—solve it with a unified Feature Store (offline Parquet/warehouse + online Redis/DynamoDB backed by shared transformation logic).",
+      "Roll out models safely via Shadow Mode (score live traffic silently), Canary Releases, and A/B experiments, while monitoring data drift (input distribution shifts) and concept drift (label/behavior shifts).",
+    ],
+    sections: [
+      {
+        heading: "1. Multi-Stage Retrieval & Ranking Funnel + Feature Store Parity",
+        body: "Scoring 10 million candidate items with a heavy neural ranker on every request is impossible within a 150ms SLA. Precompute item embeddings offline, index them in an ANN vector store (FAISS/HNSW), retrieve the top ~500 candidates in <20ms using a lightweight Two-Tower user embedding, hydrate real-time session features (recent clicks from Kafka/Flink) from the Online Feature Store, run the heavy ranker on the 500 candidates, and apply business rules (diversity, freshness, policy filters) last.",
+        code: {
+          language: "architecture",
+          snippet: `Online Request (<150ms):\n  User -> Candidate Gen (Two-Tower + ANN: 10M -> 500, ~20ms)\n       -> Feature Hydration (Online Feature Store / Redis, ~15ms)\n       -> Heavy Ranker (GPU/ONNX Batch Score: 500 -> 50, ~50ms)\n       -> Re-Ranker (Diversity, Cold-Start Boost, Policy Filter -> Top 20)\n\nFeedback Loop:\n  Impressions & Clicks -> Kafka -> Stream Features (Online) + Data Lake (Offline Training)`,
+        },
+      },
+      {
+        heading: "2. Safe Deployment, Cold Start & Drift Detection",
+        body: "Never hard-cutover a new model to 100% of users. Start in Shadow Mode to verify latency and prediction distributions without impacting users, then run an A/B test tracking guardrail metrics (p99 latency, error rate, user complaints). Handle cold-start users/items with content-based embeddings, popularity priors, or exploration (epsilon-greedy / contextual bandits), and alert automatically when feature distributions (PSI/KS-test) or online CTR diverge.",
+      },
+    ],
+    interviewPitfalls: [
+      "Jumping straight into model architecture (Transformers vs GBDTs) without framing the problem, latency budget, or offline-to-online metric mapping.",
+      "Computing features differently in Python training notebooks versus Java/Go serving code, introducing silent training-serving skew.",
+      "Forgetting a heuristic fallback when the ML ranker times out or returns degraded predictions.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "Why do production recommendation systems separate Candidate Generation (Retrieval) from Heavy Ranking?",
+        options: [
+          "Because Feature Stores cannot serve more than 10 users",
+          "Running a heavy ranking model across millions of items violates latency SLAs, so fast ANN retrieval narrows millions down to a few hundred candidates first",
+          "Heavy rankers only work on SQL databases",
+          "Retrieval eliminates the need for A/B testing",
+        ],
+        correctIndex: 1,
+        explanation:
+          "The multi-stage funnel balances recall and precision within strict latency budgets by using fast embedding retrieval before expensive scoring.",
+      },
+    ],
+    linkedQuestionId: "sd-adv-ml-recommender",
+    references: [
+      {
+        label: "chiphuyen/machine-learning-systems-design",
+        url: "https://github.com/chiphuyen/machine-learning-systems-design",
+      },
+      {
+        label: "binhnguyennus/awesome-scalability",
+        url: "https://github.com/binhnguyennus/awesome-scalability",
+      },
+    ],
+  },
+  {
+    id: "lesson-sd-adv-llm-rag-systems",
+    track: "system-design",
+    level: "advanced",
+    order: 14,
+    title: "LLM Serving & Enterprise RAG Systems at Scale",
+    subtitle: "Hybrid BM25 + Vector search, ACL pre-filtering, semantic caching, vLLM batching & evals",
+    readMinutes: 10,
+    summary:
+      "Modern system design interviews increasingly test AI-native infrastructure: building accurate, low-latency, permission-safe Retrieval-Augmented Generation (RAG) and GPU-efficient LLM serving layers.",
+    keyTakeaways: [
+      "Naive vector-only search misses exact identifiers (error codes, SKUs, names); combine BM25 lexical search + dense Vector ANN (HNSW) via Reciprocal Rank Fusion (RRF), followed by a cross-encoder reranker.",
+      "In multi-tenant enterprise RAG, enforce document-level RBAC/ACL permissions as pre-filters inside the retrieval index—never post-filter after retrieval or you risk leaking snippets and returning empty top-k results.",
+      "Cut GPU cost and Time-To-First-Token (TTFT) using semantic caching (embedding similarity hit), prompt prefix caching, model routing (small fast model for simple queries, frontier model for complex reasoning), and continuous batching (vLLM / PagedAttention).",
+      "Treat prompts, chunking strategies, and retrieval pipelines as versioned code guarded by automated offline evals (Recall@k, Faithfulness/Groundedness, Citation Accuracy) and PII/prompt-injection guardrails.",
+    ],
+    sections: [
+      {
+        heading: "1. Ingestion, Hybrid Retrieval & Permission-Safe RAG",
+        body: "Use structure-aware chunking (respecting headings, tables, and code blocks) with incremental change-detection so edited docs re-embed asynchronously via Kafka without full re-indexing. Attach tenant_id and acl_group_ids as indexed metadata. At query time, run hybrid BM25 + vector search with mandatory ACL pre-filtering, fuse results with RRF, rerank the top 50 chunks down to the top 5–8 with a cross-encoder, and pass them to the LLM with explicit citation IDs.",
+        code: {
+          language: "architecture",
+          snippet: `Query -> Guardrails (PII / Injection) -> Semantic Cache (Redis Vector)\n           | (miss) -> Hybrid Retrieval (BM25 + HNSW with ACL Pre-Filter)\n           |        -> Cross-Encoder Reranker (Top 50 -> Top 6 Chunks)\n           |        -> Model Router -> LLM Serving (vLLM Continuous Batching + SSE Stream)\n           |        -> Citation Verifier + Async Eval Telemetry`,
+        },
+      },
+      {
+        heading: "2. LLM Serving Economics, Streaming & Guardrails",
+        body: "LLM inference is memory-bandwidth bound during decode and compute bound during prefill. Stream tokens over Server-Sent Events (SSE) to optimize perceived latency (TTFT < 1–2s), enforce token-per-minute (TPM) + request-per-minute (RPM) rate limits per tenant, and cap max context length to bound KV-cache memory. Run lightweight classifier guardrails on inputs and outputs to block prompt injection and PII leakage.",
+      },
+    ],
+    interviewPitfalls: [
+      "Post-filtering document ACL permissions after fetching top-5 vector matches—can leave the user with 0 allowed chunks even when authorized docs exist.",
+      "Using fixed 500-character naive splits that slice tables or code blocks in half and destroy retrieval quality.",
+      "Deploying a RAG system with no automated retrieval (Recall@k) or faithfulness evaluation suite.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "Why must enterprise RAG systems apply document ACL/RBAC filters as pre-filters during retrieval rather than post-filtering after fetching top-k chunks?",
+        options: [
+          "Pre-filtering eliminates the need for embeddings",
+          "Post-filtering can discard all top-k results if the user lacks access to them, causing empty answers and risking data-leakage bugs",
+          "Vector databases do not support metadata",
+          "Post-filtering disables SSE token streaming",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Enforcing tenant and ACL filters inside the index ensures the top-k candidates returned are strictly documents the caller is authorized to read.",
+      },
+    ],
+    linkedQuestionId: "sd-adv-rag-platform",
+    references: [
+      {
+        label: "systemdesign42/system-design-academy",
+        url: "https://github.com/systemdesign42/system-design-academy",
+      },
+      {
+        label: "chiphuyen/machine-learning-systems-design",
+        url: "https://github.com/chiphuyen/machine-learning-systems-design",
+      },
+    ],
   },
 
   // ===================== ALGORITHMS =====================

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
+  BookOpen,
   CheckCircle2,
   Circle,
   Code2,
@@ -178,6 +179,7 @@ export function MockInterviewStudio({
   // Composer state
   const [answerText, setAnswerText] = useState("");
   const [showScratchpad, setShowScratchpad] = useState(false);
+  const [showCheatSheet, setShowCheatSheet] = useState(false);
   const [scratchpadCode, setScratchpadCode] = useState("");
   const [scratchpadLang, setScratchpadLang] =
     useState<ScratchpadLanguage>("java");
@@ -944,6 +946,20 @@ export function MockInterviewStudio({
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
+          {activeTrack === "system-design" && (
+            <button
+              type="button"
+              onClick={() => setShowCheatSheet((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                showCheatSheet
+                  ? "text-[#0369A1] bg-sky-50 border-sky-200"
+                  : "text-slate-700 bg-white border-slate-300 hover:border-slate-400"
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>{showCheatSheet ? "Hide Cheat Sheet" : "Cheat Sheet"}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleNextQuestionSameTrack}
@@ -970,6 +986,45 @@ export function MockInterviewStudio({
           </button>
         </div>
       </div>
+
+      {/* Collapsible System Design Reference Cheat Sheet */}
+      {activeTrack === "system-design" && showCheatSheet && (
+        <section className="bg-white border border-sky-200 rounded-xl p-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <div className="space-y-1.5">
+            <h2 className="font-display font-bold text-slate-900">
+              4-Phase Interview Flow
+            </h2>
+            <ol className="space-y-1 text-slate-600 list-decimal pl-4">
+              <li>Scope, SLAs &amp; QPS/Storage Math (5m)</li>
+              <li>High-Level API &amp; Core Data Flow (10m)</li>
+              <li>Deep-Dive Bottlenecks &amp; Trade-Offs (15m)</li>
+              <li>Failure Modes, Resilience &amp; Metrics (5m)</li>
+            </ol>
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="font-display font-bold text-slate-900">
+              Latency Numbers to Know
+            </h2>
+            <ul className="space-y-1 font-mono text-[11px] text-slate-600">
+              <li>L1 / RAM: ~1 ns / ~100 ns</li>
+              <li>NVMe SSD read: ~100 µs</li>
+              <li>Same-AZ Redis / RPC: ~0.5–2 ms</li>
+              <li>Cross-region RTT: ~100–150 ms</li>
+            </ul>
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="font-display font-bold text-slate-900">
+              QPS &amp; Availability Shortcuts
+            </h2>
+            <ul className="space-y-1 font-mono text-[11px] text-slate-600">
+              <li>1M req/day ≈ 12 QPS (Peak ~3–5x)</li>
+              <li>100M req/day ≈ 1,150 QPS</li>
+              <li>99.9% (3 nines) = 8.76 hrs/yr</li>
+              <li>99.99% (4 nines) = 52.6 min/yr</li>
+            </ul>
+          </div>
+        </section>
+      )}
 
       {errorMessage && (
         <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800 flex items-center justify-between gap-4">
