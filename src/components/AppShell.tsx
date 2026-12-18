@@ -348,7 +348,7 @@ export function AppShell() {
             </button>
           </div>
           <p className="text-[10px] text-slate-400 text-center leading-snug">
-            Java/Spring • System Design • AI Agents • AI-SDLC
+            Java/Spring • System Design • AI Agents • AI-SDLC • FDE
           </p>
         </div>
       </aside>
@@ -630,11 +630,11 @@ export function AppShell() {
           </p>
         </div>
 
-        {/* 4-Pillar Mastery Meters */}
+        {/* 5-Pillar Mastery Meters */}
         <div className="card-surface p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="font-extrabold text-sm text-slate-900 dark:text-white">
-              📊 4-Pillar Readiness
+              📊 5-Pillar Readiness
             </h3>
             <span className="text-xs font-black text-indigo-600 dark:text-indigo-400">
               {readiness.overallPct}%

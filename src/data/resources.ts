@@ -319,6 +319,72 @@ export const REFERENCE_WEBSITES: ReferenceWebsite[] = [
     signatureSeries: "Real-World Engineering Deep-Dives & AI Engineering Surveys",
     emoji: "🗞️",
   },
+
+  // ======================== FORWARD DEPLOYED ENGINEER (FDE) ========================
+  {
+    id: "site-a16z-fde",
+    name: "a16z — Enterprise AI & Forward Deployed Engineers",
+    url: "https://a16z.com/trading-margin-for-moat-why-the-forward-deployed-engineer-is-the-hottest-job-in-startups/",
+    pillar: "fde",
+    tierRange: "Senior → Principal",
+    category: "FDE Strategy & Economics",
+    bestFor:
+      "Definitive industry analysis of why AI startups embed FDEs inside enterprises, the 5-Phase Deployment Lifecycle, and trading short-term services margin for durable platform moat.",
+    signatureSeries:
+      "Trading Margin for Moat, Enterprise Agentic Stack & FDE Operating Models",
+    emoji: "🛰️",
+  },
+  {
+    id: "site-palantir-blog",
+    name: "Palantir Blog — Foundry Ontology & AIP Engineering",
+    url: "https://www.palantir.com/blog/",
+    pillar: "fde",
+    tierRange: "Senior → Principal",
+    category: "Ontology, Delta & Enterprise Ops",
+    bestFor:
+      "First-hand case studies from the originators of the Forward Deployed Engineer ('Delta') model—covering operational ontologies, dirty ERP unification, and AIP workflows.",
+    signatureSeries:
+      "Connecting AI to Decisions with the Ontology & Foundry Field Deployments",
+    emoji: "🏛️",
+  },
+  {
+    id: "site-openai-enterprise",
+    name: "OpenAI Enterprise & Applied AI Engineering",
+    url: "https://openai.com/enterprise",
+    pillar: "fde",
+    tierRange: "Staff → Principal",
+    category: "Frontier AI Deployment",
+    bestFor:
+      "Enterprise deployment playbooks for taking GenAI pilots into regulated Fortune 50 production: ZDR/VPC security, customer-calibrated golden evals, and rate-limit resilience.",
+    signatureSeries: "Enterprise AI Security, Evals & Production Deployment Guides",
+    emoji: "⚡",
+  },
+  {
+    id: "site-anthropic-applied",
+    name: "Anthropic Engineering — Applied AI & Production Agents",
+    url: "https://www.anthropic.com/engineering",
+    pillar: "fde",
+    tierRange: "Senior → Principal",
+    category: "Applied AI & Field Engineering",
+    bestFor:
+      "Practical field engineering blueprints for building reliable customer agents, tool-use ergonomics (ACI), contextual retrieval, and deterministic safety boundaries.",
+    signatureSeries:
+      "Building Effective Agents, Contextual Retrieval & Enterprise Tool Patterns",
+    emoji: "🤖",
+  },
+  {
+    id: "site-pragmatic-fde",
+    name: "The Pragmatic Engineer — FDE & Palantir Analyses",
+    url: "https://newsletter.pragmaticengineer.com/",
+    pillar: "fde",
+    tierRange: "Senior → Principal",
+    category: "FDE Org Design & Interviews",
+    bestFor:
+      "Inside looks at how Palantir, OpenAI, and high-growth enterprise software companies structure Delta/Echo teams, Decomp & Learning rounds, and FDE career ladders.",
+    signatureSeries:
+      "Inside Palantir Engineering Culture & Modern AI Field Engineering",
+    emoji: "🧭",
+  },
 ];
 
 export const SEMINAL_WORKS: SeminalWork[] = [
@@ -489,6 +555,36 @@ export const SEMINAL_WORKS: SeminalWork[] = [
     ],
     emoji: "🧭",
   },
+  {
+    id: "work-a16z-fde",
+    title: "The Rise of the Forward Deployed Engineer (Trading Margin for Moat)",
+    author: "Joe Schmidt & Andreessen Horowitz (a16z)",
+    kind: "Report",
+    pillar: "fde",
+    url: "https://a16z.com/trading-margin-for-moat-why-the-forward-deployed-engineer-is-the-hottest-job-in-startups/",
+    whyStaffInterviewersCare:
+      "Articulates the exact economic and architectural thesis behind modern AI FDE teams—explaining the 5-Phase Lifecycle and how field work feeds Core Product leverage.",
+    keyTakeaways: [
+      "FDEs operate on 'one customer, many capabilities' to discover product truth that Core Product turns into 'one capability, many customers.'",
+      "Prototype on messy real production extracts early, prove a concrete KPI delta in weeks, and graduate repeatable primitives back to Core.",
+    ],
+    emoji: "🛰️",
+  },
+  {
+    id: "work-palantir-ontology-delta",
+    title: "Foundry Ontology & The Delta Deployment Model",
+    author: "Palantir Engineering",
+    kind: "Specification",
+    pillar: "fde",
+    url: "https://medium.com/palantir/connecting-ai-to-decisions-with-the-palantir-ontology-bca74b60905a",
+    whyStaffInterviewersCare:
+      "Shows why operational AI fails when glued onto raw SQL dumps—and how a typed semantic Ontology (Objects, Links, Actions, Write-Back) turns messy ERPs into safe real-time decisions.",
+    keyTakeaways: [
+      "Map dirty multi-ERP tables into canonical business Objects + Actions with lineage, RBAC, and audit logs before adding LLM reasoning.",
+      "Close the loop back into frontline workflows (Actions & Write-Back) rather than building passive read-only dashboards.",
+    ],
+    emoji: "🧬",
+  },
 ];
 
 export const CHEAT_SHEETS: CheatSheetGuide[] = [
@@ -605,6 +701,34 @@ Prevention Ladder: Repo Lesson -> Lint/Typecheck -> ArchUnit Fitness Test -> Con
       why: "DORA proves AI amplifies existing engineering foundations—speed without verification creates review bottlenecks and instability.",
     },
   },
+  {
+    id: "cs-fde-decomp-matrix",
+    title: "Palantir 6-Step Decomp + a16z 5-Phase Enterprise Deployment Matrix",
+    pillar: "fde",
+    tierLabel: "Senior → Principal",
+    source: "Palantir Engineering • a16z • OpenAI / Anthropic FDE",
+    summary:
+      "Master the two core FDE mental models: 45-minute Decomposition pacing and enterprise AI productionization from dirty ERP feeds to Core Product leverage.",
+    formulaBlock: `6-Step Decomp   : Clarify & Context -> MECE Tree -> Prioritize Wedge -> 4-Wk V1 -> Adoption -> Trade-Offs
+5-Phase FDE Loop: Discover -> Prototype (Real Data) -> Prove KPI Delta -> Harden (VPC/Evals) -> Transition
+5-Layer AI Stack: Legacy Semantic/Ontology -> ACL Hybrid RAG -> Bounded HITL -> Least-Priv Tools -> Golden Evals
+Productization  : Customer 1 (Edge) -> Signal at Customers 2-3 -> Joint Core RFC -> Retire Legacy Fork`,
+    highlights: [
+      {
+        label: "45-Min Learning Round",
+        detail: "0–8m Orient (types/tests) -> 8–18m Minimal Repro -> 18–33m Hypothesis-Driven Fix/Extend -> 33–45m Timeouts, Retries & Schema Guards.",
+      },
+      {
+        label: "Dirty Enterprise Data",
+        detail: "Anchor batch snapshots at `snapshot_effective_ts`, layer post-cutoff Kafka deltas (`scan_ts > effective_ts`), and quarantine malformed rows without halting sync.",
+      },
+    ],
+    commonMistake: {
+      seniorTrap: "Proposing 'First spend 6 months unifying all 12 customer databases into a data lake, then build a custom fork to close the enterprise deal.'",
+      principalFraming: "Ship a 4-week vertical V1 on real data across the 2 essential systems with frontline workflow write-back, and isolate customer quirks behind Extension SDKs until 2–3 customers justify Core graduation.",
+      why: "FDE value comes from fast, measurable operational outcomes that compound into reusable Core Platform primitives—not endless consulting forks.",
+    },
+  },
 ];
 
 export const STUDY_GUIDES: StudyGuideArticle[] = [
@@ -719,6 +843,62 @@ export const STUDY_GUIDES: StudyGuideArticle[] = [
         correctIndex: 1,
         explanation:
           "Principal engineers recognize every decision is contextual; naming rejected options and objective revisit triggers proves disciplined architectural judgment.",
+      },
+    ],
+  },
+  {
+    id: "guide-fde-playbook",
+    title:
+      "Acing Palantir, OpenAI & Anthropic FDE Loops: Decomp, Learning & Take-Home Defense",
+    subtitle:
+      "How to pass all four FDE interview signals—without falling into pure consulting or ivory-tower SWE traps",
+    pillar: "fde",
+    tierLabel: "Senior → Principal",
+    source: "Synthesized from Palantir Delta, a16z & Pragmatic Engineer",
+    readMinutes: 6,
+    intro:
+      "Forward Deployed Engineer loops reject two opposite failure modes: 'Ivory-Tower SWEs' who design clean distributed platforms disconnected from messy operators and 4-week deadlines, and 'Pure Consultants' who hack one-off customer scripts with zero architectural rigor or Core Product leverage.",
+    paragraphs: [
+      "1. The Palantir Decomp Round (Minutes 0–45): Never recite generic system design templates before asking how a nurse, logistics planner, or claims adjuster actually works a shift. Build a MECE error tree, pick ONE high-leverage wedge, integrate only the 2 critical feeds in a 4-week V1, and embed write-back into their existing screen so adoption removes clicks rather than adding a new dashboard.",
+      "2. The Learning Round (Unfamiliar SDK / DSL / Buggy Adapter): Spend 5–8 minutes reading AST types, tests, and raw payload fixtures first. Run a minimal repro, narrate every mental-model correction aloud ('I expected X, observed Y, so I'm updating Z'), check edge cases (HTTP 200 error envelopes, cursor off-by-ones, null semantics), and harden with timeouts + Zod/Pydantic validation.",
+      "3. Enterprise AI FDE & Take-Home Defense: OpenAI, Anthropic, and Scale AI FDE panels test whether you can take a 90% notebook demo into air-gapped HIPAA/SOC2 production. Emphasize clean semantic/ontology layers over raw CSV vector dumps, pre-filtered ACLs + isolated caches, PrivateLink/ZDR VPC endpoints, SME-calibrated Golden Eval Sets in Week 2, and graceful fallback when TPM limits spike.",
+      "4. Principal FDE Strategy (The Two-Way Product Loop): Show that you understand FDE economics—FDEs solve 'one customer, many capabilities' strictly to discover what Core Product should turn into 'one capability, many customers.' Isolate bespoke edge code behind Extension SDKs, apply the 2–3 customer validation rule before core promotion, and always schedule retirement of early customer forks.",
+    ],
+    linkedQuestionIds: [
+      "fde-int-palantir-decomp-hospital",
+      "fde-int-learning-round-unfamiliar-api",
+      "fde-adv-openai-anthropic-enterprise-ai",
+      "fde-adv-legacy-erp-integration",
+      "fde-adv-rfc-productization-vs-consulting",
+    ],
+    quiz: [
+      {
+        id: "g4-q1",
+        question:
+          "During an FDE Decomp round, why does embedding a 1-click action inside an operator's existing tool beat building a standalone analytics dashboard?",
+        options: [
+          "Standalone dashboards cannot use SQL",
+          "Adoption IS architecture: dashboards report problems passively while embedded write-back saves operator time and directly drives the target KPI delta in 4 weeks",
+          "Operators love switching between 6 browser tabs",
+          "Dashboards require Kubernetes",
+        ],
+        correctIndex: 1,
+        explanation:
+          "FDE success is measured by operational KPI impact and frontline adoption; reducing operator friction inside existing workflows is essential.",
+      },
+      {
+        id: "g4-q2",
+        question:
+          "What distinguishes a Principal FDE from an embedded enterprise consultant?",
+        options: [
+          "Principal FDEs refuse to talk to customers",
+          "Principal FDEs isolate customer-specific logic behind extension seams, validate patterns across 2–3 accounts, and graduate reusable primitives back into Core Product while retiring custom forks",
+          "Principal FDEs write 10x more custom single-tenant repos",
+          "Principal FDEs never write production code",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Escaping the consulting trap via the Two-Way Product Loop turns customer-site speed into compounding platform leverage and healthy software margins.",
       },
     ],
   },

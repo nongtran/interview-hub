@@ -1,6 +1,7 @@
 import type { DifficultyLevel, TrackId } from "../types/interview";
 import { AI_AGENTS_LESSONS } from "./lessons/aiAgentsLessons";
 import { AI_SDLC_LESSONS } from "./lessons/aiSdlcLessons";
+import { FDE_LESSONS } from "./lessons/fdeLessons";
 import { STAFF_UPGRADES_LESSONS } from "./lessons/staffUpgradesLessons";
 import { SYSTEM_DESIGN_LESSONS } from "./lessons/systemDesign";
 
@@ -826,6 +827,7 @@ export const LESSONS: Lesson[] = [
   ...STAFF_UPGRADES_LESSONS,
   ...AI_AGENTS_LESSONS,
   ...AI_SDLC_LESSONS,
+  ...FDE_LESSONS,
 ];
 
 export function getLessonsByTrack(track: TrackId): Lesson[] {

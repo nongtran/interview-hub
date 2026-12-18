@@ -12,13 +12,15 @@ import {
 } from "../data/curriculum";
 import { JOURNEYS } from "../data/journeys";
 import { playSfx, type SfxType } from "../lib/sfx";
-import type {
-  CompletedSession,
-  DailyQuest,
-  EngineeringTier,
-  SRSCard,
-  TrackId,
-  UserProgress,
+import {
+  FLAGSHIP_TRACK_IDS,
+  SECONDARY_TRACK_IDS,
+  type CompletedSession,
+  type DailyQuest,
+  type EngineeringTier,
+  type SRSCard,
+  type TrackId,
+  type UserProgress,
 } from "../types/interview";
 import {
   deleteSession as deleteStoredSession,
@@ -795,15 +797,7 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
   }, [progress.srsDeck]);
 
   const readiness = useMemo<ReadinessSummary>(() => {
-    const tracks: TrackId[] = [
-      "java-spring",
-      "system-design",
-      "ai-agents",
-      "ai-sdlc",
-      "algorithms",
-      "devops",
-      "aws",
-    ];
+    const tracks: TrackId[] = [...FLAGSHIP_TRACK_IDS, ...SECONDARY_TRACK_IDS];
     const pillarPct = {} as Record<TrackId, number>;
     for (const track of tracks) {
       const trackJourneys = JOURNEYS.filter((j) => j.track === track);
@@ -830,11 +824,10 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
     }
 
     const flagshipAvg = Math.round(
-      (pillarPct["java-spring"] +
-        pillarPct["system-design"] +
-        pillarPct["ai-agents"] +
-        pillarPct["ai-sdlc"]) /
-        4
+      FLAGSHIP_TRACK_IDS.reduce(
+        (sum, trackId) => sum + (pillarPct[trackId] || 0),
+        0
+      ) / Math.max(1, FLAGSHIP_TRACK_IDS.length)
     );
 
     let tier: EngineeringTier = progress.calibratedTier || "senior";

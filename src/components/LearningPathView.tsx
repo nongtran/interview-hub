@@ -160,10 +160,10 @@ export function LearningPathView({
       setPickedOpt(null);
     } else {
       let tier: EngineeringTier = "senior";
-      if (totalRight >= 7 && scoreByTier.principal >= 2) {
+      if (totalRight >= 8 && scoreByTier.principal >= 2) {
         tier = "principal";
       } else if (
-        totalRight >= 5 &&
+        totalRight >= 6 &&
         (scoreByTier.staff >= 1 || scoreByTier.principal >= 1)
       ) {
         tier = "staff";
@@ -360,7 +360,8 @@ export function LearningPathView({
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Active Recall (Leitner SRS) → Core Journey Stage (Java/Spring,
-            System Design, AI Agents, AI-SDLC) → Live or Timed Mock Defense.
+            System Design, AI Agents, AI-SDLC, FDE) → Live or Timed Mock
+            Defense.
           </p>
         </div>
 
@@ -491,9 +492,9 @@ export function LearningPathView({
               3-Tier Engineering Mastery Roadmap (Senior L5 → Principal L7+)
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Each tier spans all 4 flagship pillars (Java &amp; Spring Boot,
-              System Design, AI Agents, AI-SDLC) with concrete &ldquo;Can-Do&rdquo;
-              interview outcomes.
+              Each tier spans all 5 flagship pillars (Java &amp; Spring Boot,
+              System Design, AI Agents, AI-SDLC, FDE) with concrete
+              &ldquo;Can-Do&rdquo; interview outcomes.
             </p>
           </div>
           <button

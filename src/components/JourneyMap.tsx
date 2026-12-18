@@ -77,6 +77,7 @@ export function JourneyMap({ onPlayStage }: JourneyMapProps) {
       "system-design": true,
       "ai-agents": true,
       "ai-sdlc": true,
+      fde: true,
     }
   );
 

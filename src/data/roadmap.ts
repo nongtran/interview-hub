@@ -145,6 +145,40 @@ export const CALIBRATION_QUESTIONS: CalibrationQuestion[] = [
     explanation:
       "Fix the harness, not just the prompt: deterministic fitness functions (ArchUnit, ESLint, OpenAPI diff) enforce architectural invariants 100% of the time.",
   },
+  {
+    id: "cal-9",
+    track: "fde",
+    tier: "staff",
+    topic: "Palantir Decomp & 4-Week V1 Scoping",
+    question:
+      "An enterprise COO asks you to 'unify 12 legacy hospital databases and deploy AI everywhere this quarter.' What is the strongest Forward Deployed Engineer move?",
+    options: [
+      "Commit to building a 6-month centralized data warehouse across all 12 systems before shipping to users",
+      "Decompose the operational bottleneck MECE, scope a 4-week V1 on real messy extracts from the 2 essential feeds at pilot sites, and embed write-back directly into the frontline workflow",
+      "Deliver a passive read-only BI dashboard on synthetic CSV fixtures",
+      "Replace the clinicians' workflow with fully autonomous LLM actions without HITL review",
+    ],
+    correctIndex: 1,
+    explanation:
+      "FDEs succeed via vertical slicing: diagnose frontline workflow friction MECE, prototype on real dirty data, prove a measurable KPI delta in 4 weeks, and eliminate operator clicks.",
+  },
+  {
+    id: "cal-10",
+    track: "fde",
+    tier: "principal",
+    topic: "FDE Productization Loop",
+    question:
+      "Your FDE team is maintaining 14 divergent customer code forks and gross margins are dropping. How do you escape the consulting trap without losing enterprise agility?",
+    options: [
+      "Freeze all customer deployments indefinitely",
+      "Keep customer quirks behind versioned Extension SDKs/config seams, graduate patterns into Core Product after 2–3 customer signals, and schedule mandatory deprecation of early custom forks",
+      "Tell Core Product to build every single Customer #1 quirk immediately",
+      "Clone a dedicated repo fork for every new Fortune 500 account",
+    ],
+    correctIndex: 1,
+    explanation:
+      "The Two-Way Product Loop isolates edge customizations behind clean interfaces, promotes validated 2–3-customer primitives into Core, and retires bespoke forks to restore software margins.",
+  },
 ];
 
 export const ROADMAP_TIERS: RoadmapTier[] = [
@@ -164,12 +198,14 @@ export const ROADMAP_TIERS: RoadmapTier[] = [
       "Design 500k RPS rate limiters, hybrid fan-out feeds, and stampede-proof Redis caching layers with crisp capacity math",
       "Choose between deterministic LLM workflows (Routing, Parallelization, Evaluator-Optimizer) vs. bounded ReAct agents",
       "Measure AI-SDLC ROI with DORA metrics (Lead Time, CFR, Rework Rate) instead of lines-of-code vanity metrics",
+      "Run Palantir-style MECE Decomposition, scope 4-week V1s with clinician/operator adoption, and debug unfamiliar APIs in Learning Rounds",
     ],
     journeyIds: [
       "journey-java-senior-core",
       "journey-sd-senior-core",
       "journey-agents-senior-patterns",
       "journey-aisdlc-senior-dora",
+      "journey-fde-senior-decomp",
     ],
     recommendedGuideId: "guide-staff-design-pacing",
   },
@@ -189,12 +225,14 @@ export const ROADMAP_TIERS: RoadmapTier[] = [
       "Reason from first principles about LSM-trees, Dynamo quorums (`W+R>N` vs. linearizability), and sharded double-entry ledgers",
       "Architect crash-proof checkpointed agents (LangGraph/HITL), scale 150+ MCP tools without context rot, and build calibrated eval CI gates",
       "Implement Spec-Anchored Development, Wave-0 OpenAPI contract locks, Agentic Slice TDD, and ArchUnit structural guards",
+      "Deploy Enterprise AI FDE stacks (a16z 5-layer stack, dirty SAP/ERP + late CSV reconciliation, air-gapped HIPAA VPCs, SME golden evals)",
     ],
     journeyIds: [
       "journey-java-staff-jvm-jpa",
       "journey-sd-staff-ddia",
       "journey-agents-staff-mcp-evals",
       "journey-aisdlc-staff-sdd-harness",
+      "journey-fde-staff-enterprise-ai",
     ],
     recommendedGuideId: "guide-eval-pyramid",
   },
@@ -214,12 +252,14 @@ export const ROADMAP_TIERS: RoadmapTier[] = [
       "Design Geo-Pinned Multi-Region cells (GDPR/RPO/RTO/cost) and execute zero-downtime CDC + reverse-CDC live migrations",
       "Win CISO sign-off with Zero-Trust Agentic Control Planes breaking the Lethal Trifecta (PreToolUse, taint gating, microVMs)",
       "Align CTOs, Security, and skeptical Staff peers via crisp RFCs, reversible trade-off matrices, and 90-day governance rollouts",
+      "Architect the Two-Way FDE Product Loop: escape the consulting trap, enforce Extension SDK boundaries, and graduate customer primitives into Core",
     ],
     journeyIds: [
       "journey-java-principal-distributed",
       "journey-sd-principal-migrations",
       "journey-agents-principal-security",
       "journey-aisdlc-principal-governance",
+      "journey-fde-principal-productization",
     ],
     recommendedGuideId: "guide-principal-rfc-defense",
   },

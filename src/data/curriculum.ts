@@ -4,13 +4,17 @@ import type {
   TrackId,
   TrackMeta,
 } from "../types/interview";
+import { FDE_QUESTIONS, FDE_SEEDED_SRS_IDS } from "./fdeQuestions";
 import {
-  DEFAULT_SEEDED_SRS_IDS,
+  DEFAULT_SEEDED_SRS_IDS as STAFF_SEEDED_SRS_IDS,
   NEW_STAFF_QUESTIONS,
   QA_ENRICHMENTS,
 } from "./staffQaExtensions";
 
-export { DEFAULT_SEEDED_SRS_IDS };
+export const DEFAULT_SEEDED_SRS_IDS: string[] = [
+  ...STAFF_SEEDED_SRS_IDS,
+  ...FDE_SEEDED_SRS_IDS,
+];
 
 export const TRACKS: TrackMeta[] = [
   {
@@ -87,6 +91,25 @@ export const TRACKS: TrackMeta[] = [
       "Spec-Driven Development (SDD)",
       "Harness Engineering & TDD",
       "Principal Governance & Strategy",
+    ],
+  },
+  {
+    id: "fde",
+    name: "Forward Deployed Engineer",
+    shortName: "FDE",
+    emoji: "🛰️",
+    theme: "rose",
+    isFlagship: true,
+    tagline:
+      "Palantir Decomp & Learning rounds, messy enterprise AI deployment, air-gapped VPCs & productization loops",
+    description:
+      "Master classic Palantir Delta / Decomposition interviews alongside modern AI-Era FDE loops (OpenAI, Anthropic, Scale AI): 4-week V1 scoping, unfamiliar API debugging, dirty ERP/EHR integration, enterprise evals, and escaping the consulting trap.",
+    defaultLanguage: "architecture",
+    corePillars: [
+      "Decomp & 4-Week V1 Scoping",
+      "Learning Round & Rapid Debugging",
+      "Enterprise AI & Dirty Data Stacks",
+      "Productization & Executive Loops",
     ],
   },
   {
@@ -1072,6 +1095,7 @@ export const QUESTION_BANK: InterviewQuestion[] = [
     return enrichment ? { ...q, ...enrichment } : q;
   }),
   ...NEW_STAFF_QUESTIONS,
+  ...FDE_QUESTIONS,
 ];
 
 export const QUESTION_MAP: Record<string, InterviewQuestion> =

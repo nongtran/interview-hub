@@ -3,6 +3,7 @@ export type TrackId =
   | "system-design"
   | "ai-agents"
   | "ai-sdlc"
+  | "fde"
   | "algorithms"
   | "devops"
   | "aws";
@@ -12,6 +13,7 @@ export const FLAGSHIP_TRACK_IDS: TrackId[] = [
   "system-design",
   "ai-agents",
   "ai-sdlc",
+  "fde",
 ];
 
 export const SECONDARY_TRACK_IDS: TrackId[] = ["algorithms", "devops", "aws"];

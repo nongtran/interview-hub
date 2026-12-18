@@ -29,6 +29,7 @@ const PILLAR_FILTERS: Array<{ id: PillarFilter; label: string }> = [
   { id: "system-design", label: "🏛️ System Design" },
   { id: "ai-agents", label: "🤖 AI Agents" },
   { id: "ai-sdlc", label: "⚡ AI-SDLC" },
+  { id: "fde", label: "🛰️ FDE" },
   { id: "leadership", label: "🧭 Staff+ Leadership" },
 ];
 
@@ -80,7 +81,7 @@ export function ResourcesView({ onOpenQa }: ResourcesViewProps) {
         <div className="inline-flex items-center gap-1.5 text-xs font-bold bg-white/15 px-3 py-1 rounded-full mb-2">
           <Sparkles className="w-3.5 h-3.5 text-amber-300" />
           Curated from Baeldung • Vlad Mihalcea • DDIA • Hello Interview •
-          Anthropic • MCP • Martin Fowler • DORA • StaffEng
+          Anthropic • MCP • Martin Fowler • DORA • StaffEng • Palantir • a16z
         </div>
         <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
           Senior / Staff / Principal Reference Library
@@ -88,7 +89,7 @@ export function ResourcesView({ onOpenQa }: ResourcesViewProps) {
         <p className="text-sm text-slate-300 mt-1 max-w-2xl">
           The most authoritative websites, seminal engineering papers &amp;
           books, high-yield architecture cheat sheets, and executive playbooks
-          across Java/Spring Boot, System Design, AI Agents, and AI-SDLC.
+          across Java/Spring Boot, System Design, AI Agents, AI-SDLC, and FDE.
         </p>
       </div>
 

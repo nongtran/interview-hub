@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useProgress } from "../context/ProgressContext";
 import {
+  DEFAULT_SEEDED_SRS_IDS,
   FLAGSHIP_TRACKS,
   LEVEL_META,
   QUESTION_BANK,
@@ -194,8 +195,9 @@ export function QuestionBank({
                   Staff+ Active Recall Deck
                 </h2>
                 <p className="text-xs sm:text-sm text-white/85 mt-1 max-w-xl">
-                  Pre-seeded with 12 high-yield Staff/Principal Q&amp;As across
-                  all 4 flagship pillars. Recall the core mechanism and Staff+
+                  Pre-seeded with {DEFAULT_SEEDED_SRS_IDS.length} high-yield
+                  Staff/Principal Q&amp;As across all {FLAGSHIP_TRACKS.length}{" "}
+                  flagship pillars. Recall the core mechanism and Staff+
                   trade-off aloud before flipping (+15 XP per card).
                 </p>
               </div>
