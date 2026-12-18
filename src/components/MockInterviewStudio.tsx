@@ -5,23 +5,29 @@ import {
   BookOpen,
   CheckCircle2,
   Circle,
+  ClipboardCheck,
   Code2,
   CornerDownLeft,
   Flag,
+  History,
   Lightbulb,
   Loader2,
   Mic,
   MicOff,
   Play,
   RefreshCw,
+  SlidersHorizontal,
+  Sparkles,
 } from "lucide-react";
 import {
+  FLAGSHIP_TRACKS,
   LEVEL_META,
-  TRACKS,
+  SECONDARY_TRACKS,
   TRACK_MAP,
   getQuestionsByTrack,
   getQuestionsByTrackAndLevel,
 } from "../data/curriculum";
+import { SessionHistory } from "./SessionHistory";
 import type {
   ChatTurn,
   CompletedSession,
@@ -48,8 +54,10 @@ interface MockInterviewStudioProps {
   onLaunchConsumed: () => void;
   onSessionActiveChange: (active: boolean) => void;
   onSessionCompleted: (session: CompletedSession) => void;
-  onViewHistory: () => void;
+  sessions: CompletedSession[];
+  onDeleteSession: (sessionId: string) => void;
   onReviewLessons: (track: TrackId, level: DifficultyLevel) => void;
+  onOpenAiSettings?: () => void;
 }
 
 const LANGUAGE_LABELS: Record<ScratchpadLanguage, string> = {
@@ -59,6 +67,9 @@ const LANGUAGE_LABELS: Record<ScratchpadLanguage, string> = {
   yaml: "YAML / K8s / Docker",
   terraform: "Terraform / HCL",
   architecture: "Architecture Notes",
+  python: "Python (AI/Agents)",
+  typescript: "TypeScript (Agents/MCP)",
+  spec: "RFC / Spec Markdown",
 };
 
 interface BrowserSpeechRecognitionEvent {
@@ -153,12 +164,28 @@ export function MockInterviewStudio({
   onLaunchConsumed,
   onSessionActiveChange,
   onSessionCompleted,
-  onViewHistory,
+  sessions,
+  onDeleteSession,
   onReviewLessons,
+  onOpenAiSettings,
 }: MockInterviewStudioProps) {
+  const [studioSubTab, setStudioSubTab] = useState<"studio" | "history">(
+    "studio"
+  );
+  const [setupMode, setSetupMode] = useState<"ai-live" | "self-eval">(
+    "ai-live"
+  );
+  const [activeMode, setActiveMode] = useState<"ai-live" | "self-eval">(
+    "ai-live"
+  );
+  const [selfEvalQuestion, setSelfEvalQuestion] =
+    useState<InterviewQuestion | null>(null);
+  const [selfCheckedConcepts, setSelfCheckedConcepts] = useState<string[]>([]);
+  const [selfRevealed, setSelfRevealed] = useState(false);
+
   // Setup state when no session is running
   const [setupTrack, setSetupTrack] = useState<TrackId>("java-spring");
-  const [setupLevel, setSetupLevel] = useState<DifficultyLevel>("intermediate");
+  const [setupLevel, setSetupLevel] = useState<DifficultyLevel>("advanced");
   const [setupCustomTopic, setSetupCustomTopic] = useState("");
   const [setupQuestionId, setSetupQuestionId] = useState<string>("auto");
 
@@ -227,10 +254,9 @@ export function MockInterviewStudio({
   }, []);
 
   const startSession = useCallback(async (config: SessionLaunchConfig) => {
+    setStudioSubTab("studio");
     setErrorMessage(null);
     setDebriefReport(null);
-    setIsStarting(true);
-    setSessionActive(true);
     setActiveTrack(config.track);
     setActiveLevel(config.level);
     setTranscript([]);
@@ -239,6 +265,11 @@ export function MockInterviewStudio({
     setCoveredConcepts([]);
     setElapsedSeconds(0);
     setAnswerText("");
+    setSelfCheckedConcepts([]);
+    setSelfRevealed(false);
+
+    const chosenMode = config.preferredMode || "ai-live";
+    setActiveMode(chosenMode);
 
     const defaultLang =
       config.question?.recommendedLanguage ||
@@ -251,6 +282,29 @@ export function MockInterviewStudio({
         config.customTopic ||
         TRACK_MAP[config.track].shortName
     );
+
+    if (chosenMode === "self-eval") {
+      const fallbackQ =
+        config.question ||
+        getQuestionsByTrackAndLevel(config.track, config.level)[0] ||
+        getQuestionsByTrack(config.track)[0];
+      setSelfEvalQuestion(fallbackQ || null);
+      setQuestionTitle(
+        fallbackQ?.title || config.customTopic || "Timed Self-Eval Drill"
+      );
+      setQuestionPrompt(
+        fallbackQ?.prompt ||
+          `Design and defend a Staff/Principal architecture for: ${config.customTopic || TRACK_MAP[config.track].name}`
+      );
+      setExpectedConcepts(fallbackQ?.expectedConcepts || []);
+      setSessionActive(true);
+      setIsStarting(false);
+      return;
+    }
+
+    setSelfEvalQuestion(config.question || null);
+    setIsStarting(true);
+    setSessionActive(true);
 
     try {
       const data = await requestStartInterview({
@@ -601,12 +655,14 @@ export function MockInterviewStudio({
     const selectableQuestions =
       matchingQuestions.length > 0 ? matchingQuestions : allTrackQuestions;
 
-    const handleLaunchFromSetup = () => {
+    const handleLaunchFromSetup = (modeOverride?: "ai-live" | "self-eval") => {
+      const targetMode = modeOverride || setupMode;
       if (setupCustomTopic.trim()) {
         void startSession({
           track: setupTrack,
           level: setupLevel,
           customTopic: setupCustomTopic.trim(),
+          preferredMode: targetMode,
         });
         return;
       }
@@ -622,158 +678,583 @@ export function MockInterviewStudio({
         track: setupTrack,
         level: setupLevel,
         question: chosen,
+        preferredMode: targetMode,
       });
     };
 
     return (
-      <main className="max-w-[1000px] mx-auto px-6 py-10 space-y-6">
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium text-slate-500">
-            Mock Interview Studio · Configure Session
-          </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950">
-            Configure Your Mock Interview
-          </h1>
-          <p className="text-sm text-slate-600">
-            Select your track, calibration level, and scenario. You will receive
-            live follow-up probing and real-time rubric scoring after every
-            response.
-          </p>
-        </div>
-
-        {errorMessage && (
-          <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800 flex items-start gap-2.5">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{errorMessage}</span>
-          </div>
-        )}
-
-        <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-6">
-          <div className="space-y-2">
-            <label className="block text-xs font-semibold text-slate-600">
-              Interview Track
-            </label>
-            <div className="flex flex-wrap gap-1.5 p-1 bg-slate-100 rounded-lg">
-              {TRACKS.map((track) => (
-                <button
-                  key={track.id}
-                  type="button"
-                  onClick={() => {
-                    setSetupTrack(track.id);
-                    setSetupQuestionId("auto");
-                  }}
-                  className={`px-3.5 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    setupTrack === track.id
-                      ? "bg-white text-slate-950 shadow-xs"
-                      : "text-slate-600 hover:text-slate-950"
-                  }`}
-                >
-                  {track.name}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs text-slate-500">
-              {TRACK_MAP[setupTrack].tagline}
+      <div className="space-y-6">
+        {/* Top Studio / Past Sessions Switcher */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
+              Mock Interview Studio
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+              Practice with a Live Gemini Principal Interviewer or run an
+              Offline Timed Self-Eval drill (+80 XP per session).
             </p>
           </div>
-
-          <div className="space-y-2">
-            <label className="block text-xs font-semibold text-slate-600">
-              Difficulty &amp; Role Calibration
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {(["basic", "intermediate", "advanced"] as DifficultyLevel[]).map(
-                (lvl) => {
-                  const active = setupLevel === lvl;
-                  return (
-                    <button
-                      key={lvl}
-                      type="button"
-                      onClick={() => {
-                        setSetupLevel(lvl);
-                        setSetupQuestionId("auto");
-                      }}
-                      className={`text-left p-4 rounded-lg border transition-colors cursor-pointer ${
-                        active
-                          ? "border-[#0284C7] bg-sky-50/50"
-                          : "border-slate-200 hover:border-slate-300 bg-white"
-                      }`}
-                    >
-                      <p className="font-display text-sm font-semibold text-slate-950">
-                        {LEVEL_META[lvl].label}
-                      </p>
-                      <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                        {LEVEL_META[lvl].cadence}
-                      </p>
-                    </button>
-                  );
-                }
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2 border-t border-slate-100">
-            <div className="space-y-2">
-              <label
-                htmlFor="scenario-select"
-                className="block text-xs font-semibold text-slate-600"
-              >
-                Scenario Selection
-              </label>
-              <select
-                id="scenario-select"
-                value={setupQuestionId}
-                onChange={(e) => setSetupQuestionId(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 focus:border-[#0284C7] focus:outline-none"
-              >
-                <option value="auto">
-                  Auto-select curated {LEVEL_META[setupLevel].shortLabel} scenario
-                </option>
-                {selectableQuestions.map((q) => (
-                  <option key={q.id} value={q.id}>
-                    {q.subtopic}: {q.title}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-2">
-              <label
-                htmlFor="studio-custom-topic"
-                className="block text-xs font-semibold text-slate-600"
-              >
-                Or Enter a Custom Topic (Optional)
-              </label>
-              <input
-                id="studio-custom-topic"
-                type="text"
-                value={setupCustomTopic}
-                onChange={(e) => setSetupCustomTopic(e.target.value)}
-                placeholder="e.g. Spring WebFlux backpressure, AWS Transit Gateway"
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:border-[#0284C7] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => onReviewLessons(setupTrack, setupLevel)}
-              className="text-sm font-medium text-[#0369A1] hover:text-[#075985] transition-colors whitespace-nowrap cursor-pointer"
+              onClick={() => setStudioSubTab("studio")}
+              className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold border-2 transition-all cursor-pointer ${
+                studioSubTab === "studio"
+                  ? "bg-emerald-500 border-emerald-700 text-white btn-3d"
+                  : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300"
+              }`}
             >
-              Review {TRACK_MAP[setupTrack].shortName} lessons first
+              🎙️ Studio Setup
             </button>
             <button
               type="button"
-              onClick={handleLaunchFromSetup}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-[#0369A1] hover:bg-[#075985] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+              onClick={() => setStudioSubTab("history")}
+              className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold border-2 transition-all flex items-center gap-1.5 cursor-pointer ${
+                studioSubTab === "history"
+                  ? "bg-indigo-600 border-indigo-800 text-white btn-3d"
+                  : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300"
+              }`}
             >
-              <Play className="w-4 h-4 fill-current" />
-              <span>Begin Mock Interview</span>
+              <History className="w-4 h-4" />
+              Past Sessions ({sessions.length})
             </button>
           </div>
         </div>
-      </main>
+
+        {studioSubTab === "history" ? (
+          <SessionHistory
+            sessions={sessions}
+            onDeleteSession={onDeleteSession}
+            onStartNewSession={() => setStudioSubTab("studio")}
+          />
+        ) : (
+          <div className="space-y-5">
+            {errorMessage && (
+              <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border-2 border-rose-200 dark:border-rose-900 text-sm text-rose-800 dark:text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{errorMessage}</span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {onOpenAiSettings && (
+                    <button
+                      type="button"
+                      onClick={onOpenAiSettings}
+                      className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-800 text-xs font-extrabold cursor-pointer inline-flex items-center gap-1"
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      AI Settings
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleLaunchFromSetup("self-eval")}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-extrabold cursor-pointer"
+                  >
+                    Use Offline Self-Eval →
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="card-surface p-5 sm:p-7 space-y-6">
+              {/* Interview Mode Selector */}
+              <div className="space-y-2">
+                <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  1. Interview Mode
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setSetupMode("ai-live")}
+                    className={`text-left p-4 rounded-2xl border-2 transition-all cursor-pointer ${
+                      setupMode === "ai-live"
+                        ? "border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40"
+                        : "border-slate-200 dark:border-slate-800 hover:border-slate-400 bg-white dark:bg-slate-900"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
+                        <Sparkles className="w-4 h-4 text-emerald-500" />
+                        Live Gemini AI Interviewer
+                      </span>
+                      <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
+                        STREAMING
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      Real-time Principal follow-up probing, voice dictation,
+                      4-dimension live rubric, and AI debrief (uses Gemini API /
+                      BYOK).
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSetupMode("self-eval")}
+                    className={`text-left p-4 rounded-2xl border-2 transition-all cursor-pointer ${
+                      setupMode === "self-eval"
+                        ? "border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40"
+                        : "border-slate-200 dark:border-slate-800 hover:border-slate-400 bg-white dark:bg-slate-900"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
+                        <ClipboardCheck className="w-4 h-4 text-indigo-500" />
+                        Offline Timed Self-Eval
+                      </span>
+                      <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
+                        NO API KEY
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      Structured timer + code/RFC scratchpad + interactive
+                      rubric checklist + Senior vs. Staff/Principal answer
+                      reveal.
+                    </p>
+                  </button>
+                </div>
+              </div>
+
+              {/* Track Selection */}
+              <div className="space-y-2">
+                <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  2. Interview Track
+                </label>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {FLAGSHIP_TRACKS.map((track) => (
+                    <button
+                      key={track.id}
+                      type="button"
+                      onClick={() => {
+                        setSetupTrack(track.id);
+                        setSetupQuestionId("auto");
+                      }}
+                      className={`px-3.5 py-2 text-xs font-extrabold rounded-xl border-2 transition-all cursor-pointer ${
+                        setupTrack === track.id
+                          ? "bg-emerald-500 border-emerald-700 text-white btn-3d"
+                          : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-400"
+                      }`}
+                    >
+                      {track.emoji} {track.name}
+                    </button>
+                  ))}
+                  <span className="text-xs font-bold text-slate-400 px-1">
+                    | More:
+                  </span>
+                  {SECONDARY_TRACKS.map((track) => (
+                    <button
+                      key={track.id}
+                      type="button"
+                      onClick={() => {
+                        setSetupTrack(track.id);
+                        setSetupQuestionId("auto");
+                      }}
+                      className={`px-3 py-2 text-xs font-bold rounded-xl border-2 transition-all cursor-pointer ${
+                        setupTrack === track.id
+                          ? "bg-slate-900 dark:bg-sky-500 border-slate-900 dark:border-sky-500 text-white dark:text-slate-950"
+                          : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:border-slate-400"
+                      }`}
+                    >
+                      {track.emoji} {track.shortName}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {TRACK_MAP[setupTrack].tagline}
+                </p>
+              </div>
+
+              {/* Difficulty Calibration */}
+              <div className="space-y-2">
+                <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  3. Role Calibration
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {(
+                    ["basic", "intermediate", "advanced"] as DifficultyLevel[]
+                  ).map((lvl) => {
+                    const active = setupLevel === lvl;
+                    return (
+                      <button
+                        key={lvl}
+                        type="button"
+                        onClick={() => {
+                          setSetupLevel(lvl);
+                          setSetupQuestionId("auto");
+                        }}
+                        className={`text-left p-4 rounded-xl border-2 transition-colors cursor-pointer ${
+                          active
+                            ? "border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/40"
+                            : "border-slate-200 dark:border-slate-800 hover:border-slate-400 bg-white dark:bg-slate-900"
+                        }`}
+                      >
+                        <p className="text-sm font-extrabold text-slate-900 dark:text-white">
+                          {LEVEL_META[lvl].label}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                          {LEVEL_META[lvl].cadence}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Scenario & Custom Topic */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="scenario-select"
+                    className="block text-xs font-extrabold text-slate-600 dark:text-slate-300"
+                  >
+                    Scenario Selection
+                  </label>
+                  <select
+                    id="scenario-select"
+                    value={setupQuestionId}
+                    onChange={(e) => setSetupQuestionId(e.target.value)}
+                    className="w-full px-3 py-2.5 text-sm bg-white dark:bg-slate-950 border-2 border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none"
+                  >
+                    <option value="auto">
+                      Auto-select curated {LEVEL_META[setupLevel].shortLabel}{" "}
+                      scenario
+                    </option>
+                    {selectableQuestions.map((q) => (
+                      <option key={q.id} value={q.id}>
+                        {q.isRfcDefense ? "[RFC] " : ""}
+                        {q.subtopic}: {q.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="studio-custom-topic"
+                    className="block text-xs font-extrabold text-slate-600 dark:text-slate-300"
+                  >
+                    Or Custom Topic / RFC Prompt (Optional)
+                  </label>
+                  <input
+                    id="studio-custom-topic"
+                    type="text"
+                    value={setupCustomTopic}
+                    onChange={(e) => setSetupCustomTopic(e.target.value)}
+                    placeholder="e.g. Multi-agent MCP gateway, Spring Modulith migration"
+                    className="w-full px-3 py-2.5 text-sm bg-white dark:bg-slate-950 border-2 border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => onReviewLessons(setupTrack, setupLevel)}
+                  className="text-xs sm:text-sm font-extrabold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                >
+                  Review {TRACK_MAP[setupTrack].shortName} lessons first →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleLaunchFromSetup()}
+                  className="btn-3d inline-flex items-center gap-2 px-6 py-3 text-sm font-extrabold text-white bg-emerald-500 border-emerald-700 hover:bg-emerald-400 rounded-xl cursor-pointer"
+                >
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>
+                    {setupMode === "self-eval"
+                      ? "Begin Timed Self-Eval"
+                      : "Begin Live AI Mock Interview"}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ======================== OFFLINE TIMED SELF-EVAL RUNNER ========================
+  if (sessionActive && activeMode === "self-eval" && !debriefReport) {
+    const toggleConcept = (concept: string) => {
+      setSelfCheckedConcepts((prev) =>
+        prev.includes(concept)
+          ? prev.filter((c) => c !== concept)
+          : [...prev, concept]
+      );
+    };
+
+    const handleCompleteSelfEval = () => {
+      const total = Math.max(1, expectedConcepts.length);
+      const ratio = selfCheckedConcepts.length / total;
+      const score = Number(Math.max(2.0, Math.min(5.0, 2.0 + ratio * 3.0)).toFixed(1));
+      const calibration =
+        score >= 4.4
+          ? "Strong Staff / Principal Signal"
+          : score >= 3.5
+            ? "Strong Senior Signal"
+            : "Developing — Review Staff Upgrade";
+
+      const debrief: DebriefReport = {
+        calibration,
+        overallScore: score,
+        dimensionAverages: {
+          accuracy: score,
+          depth: score,
+          clarity: Math.min(5, Number((score + 0.2).toFixed(1))),
+          edgeCases: Math.max(2, Number((score - 0.1).toFixed(1))),
+        },
+        executiveSummary: `Completed Offline Timed Self-Eval covering ${selfCheckedConcepts.length} of ${expectedConcepts.length} Staff+ rubric checkpoints in ${formatDuration(elapsedSeconds)}.`,
+        topStrengths:
+          selfCheckedConcepts.length > 0
+            ? selfCheckedConcepts
+            : ["Completed timed architecture walkthrough"],
+        studyPlan: expectedConcepts
+          .filter((c) => !selfCheckedConcepts.includes(c))
+          .slice(0, 3)
+          .map((missing) => ({
+            topic: missing,
+            priority: "High",
+            action: "Review the Staff/Principal upgrade notes and add this question to your SRS deck.",
+          })),
+      };
+
+      const sessionRecord: CompletedSession = {
+        id: makeId("selfeval"),
+        track: activeTrack,
+        level: activeLevel,
+        questionTitle,
+        subtopic,
+        completedAt: new Date().toISOString(),
+        durationSeconds: elapsedSeconds,
+        candidateTurns: 1,
+        coveredConcepts: selfCheckedConcepts,
+        expectedConcepts,
+        transcript: [
+          {
+            id: makeId("prompt"),
+            role: "interviewer",
+            content: questionPrompt,
+            timestamp: new Date().toISOString(),
+          },
+          {
+            id: makeId("notes"),
+            role: "candidate",
+            content:
+              answerText.trim() || "(Spoken aloud / whiteboard practice)",
+            code: scratchpadCode.trim() || undefined,
+            codeLanguage: scratchpadLang,
+            timestamp: new Date().toISOString(),
+          },
+        ],
+        turnFeedbacks: [],
+        debrief,
+        mode: "self-eval",
+      };
+
+      setCoveredConcepts(selfCheckedConcepts);
+      setDebriefReport(debrief);
+      onSessionCompleted(sessionRecord);
+    };
+
+    return (
+      <div className="space-y-5">
+        <div className="card-surface p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span className="text-xs font-extrabold uppercase text-indigo-600 dark:text-indigo-400">
+              Offline Timed Self-Eval • {TRACK_MAP[activeTrack].name} •{" "}
+              {LEVEL_META[activeLevel].shortLabel}
+            </span>
+            <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
+              {questionTitle}
+            </h2>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-mono text-sm font-black tabular-nums text-slate-900 dark:text-white">
+              ⏱ {formatDuration(elapsedSeconds)}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSessionActive(false)}
+              className="px-3 py-1.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 text-xs font-extrabold text-slate-600 dark:text-slate-300 cursor-pointer"
+            >
+              Exit
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left: Prompt + Candidate Answer + Scratchpad */}
+          <div className="lg:col-span-7 space-y-4">
+            <div className="card-surface p-5 space-y-2">
+              <h3 className="text-xs font-extrabold uppercase text-slate-400">
+                Interview Prompt
+              </h3>
+              <p className="text-sm text-slate-800 dark:text-slate-100 leading-relaxed">
+                {questionPrompt}
+              </p>
+            </div>
+
+            <div className="card-surface p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-extrabold uppercase text-slate-400">
+                  Your Structured Walkthrough / Spoken Outline
+                </label>
+                {speechSupported && (
+                  <button
+                    type="button"
+                    onClick={toggleVoiceInput}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer ${
+                      isListening
+                        ? "bg-rose-500 text-white"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+                    }`}
+                  >
+                    {isListening ? (
+                      <MicOff className="w-3.5 h-3.5" />
+                    ) : (
+                      <Mic className="w-3.5 h-3.5" />
+                    )}
+                    {isListening ? "Stop Mic" : "Dictate"}
+                  </button>
+                )}
+              </div>
+              <textarea
+                rows={5}
+                value={answerText}
+                onChange={(e) => setAnswerText(e.target.value)}
+                placeholder="Outline your requirements, trade-offs, failure modes, and migration plan..."
+                className="w-full rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-3 text-sm text-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none"
+              />
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold uppercase text-slate-400 flex items-center gap-1.5">
+                    <Code2 className="w-3.5 h-3.5" />
+                    Code / Architecture / RFC Scratchpad
+                  </span>
+                  <select
+                    value={scratchpadLang}
+                    onChange={(e) =>
+                      setScratchpadLang(e.target.value as ScratchpadLanguage)
+                    }
+                    className="text-xs font-bold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-slate-700 dark:text-slate-200"
+                  >
+                    {Object.entries(LANGUAGE_LABELS).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <textarea
+                  rows={8}
+                  value={scratchpadCode}
+                  onChange={(e) => setScratchpadCode(e.target.value)}
+                  placeholder="Write code, SQL, capacity math, or RFC outline here..."
+                  className="w-full rounded-xl border-2 border-slate-800 bg-slate-950 text-emerald-300 p-3.5 text-xs font-mono leading-relaxed focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Right: Interactive Rubric Self-Check & Model Answer Reveal */}
+          <div className="lg:col-span-5 space-y-4">
+            <div className="card-surface p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-extrabold uppercase text-slate-400">
+                  Self-Grade Rubric Checkpoints
+                </h3>
+                <span className="text-xs font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
+                  {selfCheckedConcepts.length}/{expectedConcepts.length}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Check off each Staff+ signal you clearly explained in your
+                walkthrough:
+              </p>
+              <div className="space-y-2">
+                {expectedConcepts.map((c) => {
+                  const checked = selfCheckedConcepts.includes(c);
+                  return (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => toggleConcept(c)}
+                      className={`w-full text-left p-3 rounded-xl border-2 text-xs font-bold flex items-start gap-2.5 transition cursor-pointer ${
+                        checked
+                          ? "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500 text-emerald-900 dark:text-emerald-200"
+                          : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-slate-400"
+                      }`}
+                    >
+                      {checked ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                      ) : (
+                        <Circle className="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0 mt-0.5" />
+                      )}
+                      <span>{c}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelfRevealed((v) => !v)}
+                className="w-full py-2.5 rounded-xl border-2 border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 font-extrabold text-xs hover:bg-indigo-50 dark:hover:bg-indigo-950/40 cursor-pointer"
+              >
+                {selfRevealed
+                  ? "Hide Reference Answers"
+                  : "Reveal Senior vs. Staff/Principal Answer & Probes"}
+              </button>
+
+              {selfRevealed && selfEvalQuestion && (
+                <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800 animate-pop text-xs leading-relaxed">
+                  {selfEvalQuestion.seniorAnswer && (
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+                      <strong className="block text-slate-900 dark:text-white mb-1">
+                        Senior (L5) Baseline:
+                      </strong>
+                      <RichMessage content={selfEvalQuestion.seniorAnswer} />
+                    </div>
+                  )}
+                  {selfEvalQuestion.staffUpgrade && (
+                    <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
+                      <strong className="block text-emerald-700 dark:text-emerald-300 mb-1">
+                        ⭐ Staff/Principal Upgrade:
+                      </strong>
+                      <RichMessage content={selfEvalQuestion.staffUpgrade} />
+                    </div>
+                  )}
+                  {selfEvalQuestion.followUpProbes &&
+                    selfEvalQuestion.followUpProbes.length > 0 && (
+                      <div className="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-950 dark:text-indigo-100">
+                        <strong className="block text-indigo-700 dark:text-indigo-300 mb-1">
+                          Follow-Up Probes to Practice:
+                        </strong>
+                        <ul className="list-disc pl-4 space-y-1">
+                          {selfEvalQuestion.followUpProbes.map((p, idx) => (
+                            <li key={idx}>{p}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={handleCompleteSelfEval}
+                className="btn-3d w-full py-3 rounded-xl bg-emerald-500 border-emerald-700 hover:bg-emerald-400 text-white font-extrabold text-sm cursor-pointer"
+              >
+                Finish &amp; Save Self-Eval (+80 XP)
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
     );
   }
 
@@ -797,10 +1278,14 @@ export function MockInterviewStudio({
           <div className="flex items-center gap-3 shrink-0">
             <button
               type="button"
-              onClick={onViewHistory}
+              onClick={() => {
+                setDebriefReport(null);
+                setSessionActive(false);
+                setStudioSubTab("history");
+              }}
               className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:border-slate-400 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
             >
-              View History
+              View Past Sessions
             </button>
             <button
               type="button"

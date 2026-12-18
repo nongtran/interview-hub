@@ -4,42 +4,98 @@ import type {
   TrackId,
   TrackMeta,
 } from "../types/interview";
+import {
+  DEFAULT_SEEDED_SRS_IDS,
+  NEW_STAFF_QUESTIONS,
+  QA_ENRICHMENTS,
+} from "./staffQaExtensions";
+
+export { DEFAULT_SEEDED_SRS_IDS };
 
 export const TRACKS: TrackMeta[] = [
   {
     id: "java-spring",
-    name: "Java & Spring",
+    name: "Java & Spring Boot",
     shortName: "Java & Spring",
-    tagline: "Core JVM fundamentals through Spring Boot internals and distributed microservices",
+    emoji: "☕",
+    theme: "emerald",
+    isFlagship: true,
+    tagline:
+      "JVM internals, Java 21+ Virtual Threads, Spring Boot 3.x, High-Performance JPA & Spring AI",
     description:
-      "Structured progression from OOP, Collections, and Spring IoC basics to JVM GC tuning, lock-free concurrency, JPA transaction propagation, Spring Security filter chains, and WebFlux backpressure.",
+      "Master Senior-to-Principal Java & Spring architecture: JVM GC tuning (G1/ZGC), JMM happens-before, HikariCP & JPA locking, Spring Modulith, OpenTelemetry observability, and resilient distributed microservices.",
     defaultLanguage: "java",
     corePillars: [
-      "JVM & Memory Model",
-      "Concurrency & Virtual Threads",
-      "Spring IoC & Auto-Configuration",
-      "JPA Transactions & Security",
+      "JVM, JMM & Virtual Threads",
+      "Spring Boot 3 & Modulith",
+      "High-Performance JPA & HikariCP",
+      "Distributed Outbox & Spring AI",
     ],
   },
   {
     id: "system-design",
     name: "System Design",
     shortName: "System Design",
-    tagline: "High-throughput distributed systems, resiliency, classic HLD, and ML/LLM architecture",
+    emoji: "🏛️",
+    theme: "indigo",
+    isFlagship: true,
+    tagline:
+      "Distributed systems, DDIA storage engines, multi-region consistency, migrations & Staff+ RFCs",
     description:
-      "End-to-end architecture interviews covering capacity math, distributed primitives (consistent hashing, consensus), caching, Kafka streams, resiliency, classic HLD (feeds, chat, geo, video), and production ML/RAG serving.",
+      "End-to-end Staff/Principal architecture interviews covering capacity math, consistent hashing, quorums, double-entry ledgers, real-time feeds, zero-downtime migrations, and enterprise RAG/LLM serving.",
     defaultLanguage: "architecture",
     corePillars: [
-      "Scaling, Sharding & Consensus",
-      "Caching, Feeds & Real-Time",
-      "Resiliency & Event Streams",
-      "ML & LLM/RAG Serving",
+      "DDIA Storage & Consensus",
+      "High-Concurrency & Caching",
+      "Multi-Region DR & Migrations",
+      "Principal RFC & Trade-Off Defense",
+    ],
+  },
+  {
+    id: "ai-agents",
+    name: "AI Agents",
+    shortName: "AI Agents",
+    emoji: "🤖",
+    theme: "violet",
+    isFlagship: true,
+    tagline:
+      "Anthropic agent patterns, MCP & A2A protocols, durable LangGraph runtimes, evals & OWASP security",
+    description:
+      "Design and harden production agentic systems: deterministic workflows vs. autonomous loops, checkpointed HITL state machines, scaling 150+ MCP tools, calibrated LLM-as-a-Judge evals, and Zero-Trust sandboxing.",
+    defaultLanguage: "architecture",
+    corePillars: [
+      "Workflows vs. Autonomous Agents",
+      "MCP, A2A & Durable State",
+      "Production Evals & Economics",
+      "OWASP Agentic Security",
+    ],
+  },
+  {
+    id: "ai-sdlc",
+    name: "AI-SDLC",
+    shortName: "AI-SDLC",
+    emoji: "⚡",
+    theme: "amber",
+    isFlagship: true,
+    tagline:
+      "Spec-Driven Development, Harness Engineering, Agentic TDD, DORA metrics & org governance",
+    description:
+      "Lead engineering organizations in the AI era: Martin Fowler's SDD levels, OpenAPI contract-first parallel agents, ArchUnit/CI structural guards, DORA stability realities, and regulated enterprise AI governance.",
+    defaultLanguage: "spec",
+    corePillars: [
+      "DORA & AI-First Delivery",
+      "Spec-Driven Development (SDD)",
+      "Harness Engineering & TDD",
+      "Principal Governance & Strategy",
     ],
   },
   {
     id: "algorithms",
     name: "Algorithms",
     shortName: "Algorithms",
+    emoji: "🧮",
+    theme: "sky",
+    isFlagship: false,
     tagline: "Data structures, complexity trade-offs, and optimal live problem solving",
     description:
       "Practice reasoning aloud through sliding windows, graphs, tries, heaps, and dynamic programming while justifying Big-O time/space complexity and edge cases.",
@@ -55,6 +111,9 @@ export const TRACKS: TrackMeta[] = [
     id: "devops",
     name: "DevOps & SRE",
     shortName: "DevOps",
+    emoji: "🐳",
+    theme: "rose",
+    isFlagship: false,
     tagline: "Containers, Kubernetes scheduling, CI/CD pipelines, IaC, and observability",
     description:
       "Hands-on operational scenarios spanning Docker internals, Kubernetes probes and HPA, zero-downtime canary releases, Terraform state safety, and SLO-driven incident triage.",
@@ -70,6 +129,9 @@ export const TRACKS: TrackMeta[] = [
     id: "aws",
     name: "AWS Architecture",
     shortName: "AWS",
+    emoji: "☁️",
+    theme: "sky",
+    isFlagship: false,
     tagline: "Production cloud networking, IAM security, compute, databases, and DR",
     description:
       "Well-Architected AWS design drills across VPC subnets and Transit Gateway, IAM least-privilege boundaries, ECS/EKS vs Lambda, DynamoDB vs Aurora, and RPO/RTO disaster recovery.",
@@ -82,6 +144,9 @@ export const TRACKS: TrackMeta[] = [
     ],
   },
 ];
+
+export const FLAGSHIP_TRACKS: TrackMeta[] = TRACKS.filter((t) => t.isFlagship);
+export const SECONDARY_TRACKS: TrackMeta[] = TRACKS.filter((t) => !t.isFlagship);
 
 export const TRACK_MAP: Record<TrackId, TrackMeta> = TRACKS.reduce(
   (acc, track) => {
@@ -159,7 +224,7 @@ export const JAVA_SPRING_PROGRESSION: JavaSpringStage[] = [
   },
 ];
 
-export const QUESTION_BANK: InterviewQuestion[] = [
+const BASE_QUESTION_BANK: InterviewQuestion[] = [
   // ======================== JAVA & SPRING — BASIC ========================
   {
     id: "js-basic-hashmap",
@@ -1000,6 +1065,23 @@ export const QUESTION_BANK: InterviewQuestion[] = [
     estimatedMinutes: 28,
   },
 ];
+
+export const QUESTION_BANK: InterviewQuestion[] = [
+  ...BASE_QUESTION_BANK.map((q) => {
+    const enrichment = QA_ENRICHMENTS[q.id];
+    return enrichment ? { ...q, ...enrichment } : q;
+  }),
+  ...NEW_STAFF_QUESTIONS,
+];
+
+export const QUESTION_MAP: Record<string, InterviewQuestion> =
+  QUESTION_BANK.reduce(
+    (acc, q) => {
+      acc[q.id] = q;
+      return acc;
+    },
+    {} as Record<string, InterviewQuestion>
+  );
 
 export function getQuestionsByTrack(track: TrackId): InterviewQuestion[] {
   return QUESTION_BANK.filter((q) => q.track === track);

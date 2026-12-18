@@ -1,4 +1,7 @@
 import type { DifficultyLevel, TrackId } from "../types/interview";
+import { AI_AGENTS_LESSONS } from "./lessons/aiAgentsLessons";
+import { AI_SDLC_LESSONS } from "./lessons/aiSdlcLessons";
+import { STAFF_UPGRADES_LESSONS } from "./lessons/staffUpgradesLessons";
 import { SYSTEM_DESIGN_LESSONS } from "./lessons/systemDesign";
 
 export interface LessonComparisonTable {
@@ -820,10 +823,17 @@ export const LESSONS: Lesson[] = [
     ],
     linkedQuestionId: "aws-adv-dynamodb-aurora",
   },
+  ...STAFF_UPGRADES_LESSONS,
+  ...AI_AGENTS_LESSONS,
+  ...AI_SDLC_LESSONS,
 ];
 
 export function getLessonsByTrack(track: TrackId): Lesson[] {
   return LESSONS.filter((l) => l.track === track).sort(
     (a, b) => a.order - b.order
   );
+}
+
+export function getLessonById(lessonId: string): Lesson | undefined {
+  return LESSONS.find((l) => l.id === lessonId);
 }

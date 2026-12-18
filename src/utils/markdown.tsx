@@ -45,7 +45,7 @@ function renderInline(text: string): React.ReactNode[] {
       return (
         <code
           key={idx}
-          className="px-1.5 py-0.5 mx-0.5 rounded bg-slate-100 text-slate-900 font-mono text-[0.85em] border border-slate-200/80"
+          className="px-1.5 py-0.5 mx-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-emerald-300 font-mono text-[0.85em] border border-slate-200/80 dark:border-slate-700"
         >
           {token.slice(1, -1)}
         </code>
@@ -53,7 +53,10 @@ function renderInline(text: string): React.ReactNode[] {
     }
     if (token.startsWith("**") && token.endsWith("**") && token.length > 4) {
       return (
-        <strong key={idx} className="font-semibold text-slate-900">
+        <strong
+          key={idx}
+          className="font-semibold text-slate-900 dark:text-white"
+        >
           {token.slice(2, -2)}
         </strong>
       );
@@ -76,15 +79,19 @@ function CodeBlock({ language, content }: { language: string; content: string })
   };
 
   return (
-    <div className="my-3 rounded-lg border border-slate-200 bg-slate-950 text-slate-100 overflow-hidden">
-      <div className="flex items-center justify-between px-3.5 py-1.5 border-b border-slate-800 bg-slate-900/80 text-xs text-slate-400">
+    <div className="my-3 rounded-xl border-2 border-slate-200 dark:border-slate-800 bg-slate-950 text-slate-100 overflow-hidden">
+      <div className="flex items-center justify-between px-3.5 py-1.5 border-b border-slate-800 bg-slate-900/90 text-xs text-slate-400">
         <span className="font-mono">{language}</span>
         <button
           type="button"
           onClick={handleCopy}
           className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
-          {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+          {copied ? (
+            <Check className="w-3.5 h-3.5 text-emerald-400" />
+          ) : (
+            <Copy className="w-3.5 h-3.5" />
+          )}
           <span>{copied ? "Copied" : "Copy"}</span>
         </button>
       </div>
@@ -99,7 +106,7 @@ export function RichMessage({ content }: { content: string }) {
   const blocks = parseBlocks(content);
 
   return (
-    <div className="space-y-2.5 text-[15px] leading-relaxed text-slate-700">
+    <div className="space-y-2.5 text-[15px] leading-relaxed text-slate-700 dark:text-slate-200">
       {blocks.map((block, blockIdx) => {
         if (block.type === "code") {
           return (
@@ -121,12 +128,16 @@ export function RichMessage({ content }: { content: string }) {
             {paragraphs.map((para, pIdx) => {
               const lines = para.split("\n").map((l) => l.trim());
               const isBulletList = lines.every(
-                (l) => l.startsWith("- ") || l.startsWith("* ") || /^\d+\.\s/.test(l)
+                (l) =>
+                  l.startsWith("- ") || l.startsWith("* ") || /^\d+\.\s/.test(l)
               );
 
               if (isBulletList) {
                 return (
-                  <ul key={pIdx} className="space-y-1.5 pl-4 list-disc marker:text-slate-400">
+                  <ul
+                    key={pIdx}
+                    className="space-y-1.5 pl-4 list-disc marker:text-slate-400 dark:marker:text-slate-500"
+                  >
                     {lines.map((line, lIdx) => (
                       <li key={lIdx} className="pl-1">
                         {renderInline(line.replace(/^([-*]|\d+\.)\s+/, ""))}
