@@ -11,6 +11,10 @@ import {
   Map,
   Mic,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
   SlidersHorizontal,
   Sun,
   Target,
@@ -195,27 +199,52 @@ export function AppShell() {
     );
   }
 
+  const showLeftSidebar = progress.settings.showLeftSidebar ?? true;
+  const showRightSidebar = progress.settings.showRightSidebar ?? true;
+
+  const toggleLeftSidebar = () => {
+    sfx("click");
+    updateSettings({ showLeftSidebar: !showLeftSidebar });
+  };
+
+  const toggleRightSidebar = () => {
+    sfx("click");
+    updateSettings({ showRightSidebar: !showRightSidebar });
+  };
+
   return (
     <div className="min-h-screen flex flex-col lg:flex-row max-w-[1480px] mx-auto">
       {/* ================================================================= */}
       {/* DESKTOP LEFT SIDEBAR                                              */}
       {/* ================================================================= */}
-      <aside className="hidden lg:flex lg:flex-col w-64 shrink-0 border-r-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sticky top-0 h-screen justify-between">
-        <div className="space-y-6">
-          {/* Brand */}
-          <div className="flex items-center gap-2.5 px-2">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-indigo-600 text-white flex items-center justify-center font-black text-xl shadow-md">
-              C
-            </div>
-            <div>
-              <div className="font-black text-xl tracking-tight text-slate-900 dark:text-white leading-none">
-                Caliber
+      {showLeftSidebar && (
+        <aside className="hidden lg:flex lg:flex-col w-64 shrink-0 border-r-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sticky top-0 h-screen justify-between">
+          <div className="space-y-6">
+            {/* Brand + Collapse Button */}
+            <div className="flex items-center justify-between gap-2 px-1">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-indigo-600 text-white flex items-center justify-center font-black text-xl shadow-md shrink-0">
+                  C
+                </div>
+                <div className="min-w-0">
+                  <div className="font-black text-xl tracking-tight text-slate-900 dark:text-white leading-none">
+                    Caliber
+                  </div>
+                  <div className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 truncate">
+                    Senior • Staff • Principal
+                  </div>
+                </div>
               </div>
-              <div className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
-                Senior • Staff • Principal
-              </div>
+              <button
+                type="button"
+                onClick={toggleLeftSidebar}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                title="Hide left navigation sidebar"
+                aria-label="Hide left navigation sidebar"
+              >
+                <PanelLeftClose className="w-4 h-4" />
+              </button>
             </div>
-          </div>
 
           {/* Nav Links */}
           <nav className="space-y-1.5" aria-label="Main navigation">
@@ -323,6 +352,7 @@ export function AppShell() {
           </p>
         </div>
       </aside>
+      )}
 
       {/* ================================================================= */}
       {/* MOBILE TOP HUD                                                    */}
@@ -375,6 +405,73 @@ export function AppShell() {
       {/* MAIN CONTENT WORKSPACE                                            */}
       {/* ================================================================= */}
       <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-10">
+        {/* Desktop Sidebar Toggle Bar */}
+        <div className="hidden lg:flex items-center justify-between gap-3 mb-4">
+          <button
+            type="button"
+            onClick={toggleLeftSidebar}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer ${
+              showLeftSidebar
+                ? "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-slate-400"
+                : "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-400 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300"
+            }`}
+            aria-label={
+              showLeftSidebar
+                ? "Collapse left sidebar"
+                : "Expand left sidebar"
+            }
+            title={
+              showLeftSidebar
+                ? "Collapse left sidebar"
+                : "Expand left sidebar"
+            }
+          >
+            {showLeftSidebar ? (
+              <>
+                <PanelLeftClose className="w-4 h-4" />
+                <span>Hide Menu</span>
+              </>
+            ) : (
+              <>
+                <PanelLeftOpen className="w-4 h-4" />
+                <span>Show Menu</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleRightSidebar}
+            className={`hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer ${
+              showRightSidebar
+                ? "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-slate-400"
+                : "bg-indigo-50 dark:bg-indigo-950/60 border-indigo-400 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300"
+            }`}
+            aria-label={
+              showRightSidebar
+                ? "Collapse right readiness panel"
+                : "Expand right readiness panel"
+            }
+            title={
+              showRightSidebar
+                ? "Collapse right readiness panel"
+                : "Expand right readiness panel"
+            }
+          >
+            {showRightSidebar ? (
+              <>
+                <span>Hide Readiness</span>
+                <PanelRightClose className="w-4 h-4" />
+              </>
+            ) : (
+              <>
+                <span>Show Readiness</span>
+                <PanelRightOpen className="w-4 h-4" />
+              </>
+            )}
+          </button>
+        </div>
+
         {activeTab === "path" && (
           <LearningPathView
             onPlayStage={handlePlayStage}
@@ -441,8 +538,24 @@ export function AppShell() {
       {/* ================================================================= */}
       {/* DESKTOP RIGHT READINESS & PROGRESS RAIL                           */}
       {/* ================================================================= */}
-      <aside className="hidden xl:block w-80 shrink-0 p-6 space-y-5 border-l-2 border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/40">
-        {/* Top 2x2 KPI Grid (Professional Gamification — No Heart Lockouts) */}
+      {showRightSidebar && (
+        <aside className="hidden xl:block w-80 shrink-0 p-6 space-y-5 border-l-2 border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/40">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+              Readiness Rail
+            </span>
+            <button
+              type="button"
+              onClick={toggleRightSidebar}
+              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              title="Hide readiness sidebar"
+              aria-label="Hide readiness sidebar"
+            >
+              <PanelRightClose className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Top 2x2 KPI Grid (Professional Gamification — No Heart Lockouts) */}
         <div className="grid grid-cols-2 gap-2.5">
           <div className="card-surface p-3 flex items-center gap-2.5">
             <Flame className="w-6 h-6 text-orange-500 fill-orange-500 shrink-0" />
@@ -613,6 +726,7 @@ export function AppShell() {
           </div>
         </div>
       </aside>
+      )}
 
       {/* ================================================================= */}
       {/* MOBILE BOTTOM 6-TAB NAVIGATION                                    */}

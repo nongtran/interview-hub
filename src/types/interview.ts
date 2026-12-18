@@ -281,6 +281,8 @@ export interface UserProgress {
     darkMode: boolean;
     soundEnabled: boolean;
     freeExplore: boolean;
+    showLeftSidebar: boolean;
+    showRightSidebar: boolean;
   };
 }
 

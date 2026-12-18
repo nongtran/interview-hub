@@ -129,6 +129,8 @@ export function createInitialProgress(): UserProgress {
       darkMode: false,
       soundEnabled: true,
       freeExplore: true, // Locked default: Free Explore ON by default
+      showLeftSidebar: true,
+      showRightSidebar: true,
     },
   };
 }
@@ -186,6 +188,14 @@ function normalizeProgress(raw: Partial<UserProgress>): UserProgress {
       freeExplore:
         typeof raw.settings?.freeExplore === "boolean"
           ? raw.settings.freeExplore
+          : true,
+      showLeftSidebar:
+        typeof raw.settings?.showLeftSidebar === "boolean"
+          ? raw.settings.showLeftSidebar
+          : true,
+      showRightSidebar:
+        typeof raw.settings?.showRightSidebar === "boolean"
+          ? raw.settings.showRightSidebar
           : true,
     },
   };
