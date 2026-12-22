@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Play, Trash2 } from "lucide-react";
 import { LEVEL_META, TRACKS, TRACK_MAP } from "../data/curriculum";
 import type { CompletedSession, TrackId } from "../types/interview";
+import { CodeBlock } from "./CodeBlock";
 import { RichMessage } from "../utils/markdown";
 import { formatDateShort, formatDuration } from "../utils/storage";
 
@@ -273,9 +274,10 @@ export function SessionHistory({
                       </p>
                       <RichMessage content={turn.content} />
                       {turn.code && turn.code.trim() && (
-                        <pre className="mt-3 p-3 rounded-lg bg-slate-950 text-slate-100 text-xs font-mono overflow-x-auto">
-                          <code>{turn.code}</code>
-                        </pre>
+                        <CodeBlock
+                          language={turn.codeLanguage || "code"}
+                          code={turn.code}
+                        />
                       )}
                     </div>
                   ))}

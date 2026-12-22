@@ -106,6 +106,24 @@
   text-wrap: balance;
 }
 
+.code-block pre {
+  tab-size: 2;
+  font-variant-ligatures: contextual;
+}
+
+.code-block pre::-webkit-scrollbar {
+  height: 7px;
+}
+
+.code-block pre::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 9999px;
+}
+
+.code-block pre::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.45);
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;

@@ -29,6 +29,7 @@ import type {
   SessionLaunchConfig,
   TrackId,
 } from "../types/interview";
+import { CodeBlock } from "./CodeBlock";
 import { RichMessage } from "../utils/markdown";
 
 interface LessonsViewProps {
@@ -470,14 +471,10 @@ export function LessonsView({
                 )}
 
                 {section.code && (
-                  <div className="rounded-xl border-2 border-slate-200 dark:border-slate-800 bg-slate-950 text-slate-100 overflow-hidden">
-                    <div className="px-3.5 py-1.5 border-b border-slate-800 bg-slate-900 text-xs font-mono text-slate-400">
-                      {section.code.language}
-                    </div>
-                    <pre className="p-4 overflow-x-auto text-xs font-mono leading-relaxed">
-                      <code>{section.code.snippet}</code>
-                    </pre>
-                  </div>
+                  <CodeBlock
+                    language={section.code.language}
+                    code={section.code.snippet}
+                  />
                 )}
 
                 {section.callout && (

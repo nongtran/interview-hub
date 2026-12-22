@@ -46,6 +46,7 @@ import {
   requestInterviewStream,
   requestStartInterview,
 } from "../services/aiClient";
+import { CodeBlock } from "./CodeBlock";
 import { RichMessage } from "../utils/markdown";
 import { formatDuration } from "../utils/storage";
 
@@ -1580,14 +1581,11 @@ export function MockInterviewStudio({
                     )}
 
                     {turn.code && turn.code.trim() && (
-                      <div className="mt-3 rounded-lg border border-slate-200 bg-slate-950 text-slate-100 overflow-hidden">
-                        <div className="px-3 py-1.5 bg-slate-900 border-b border-slate-800 text-xs font-mono text-slate-400">
-                          {LANGUAGE_LABELS[turn.codeLanguage || "java"]}
-                        </div>
-                        <pre className="p-3.5 text-xs font-mono overflow-x-auto leading-relaxed">
-                          <code>{turn.code}</code>
-                        </pre>
-                      </div>
+                      <CodeBlock
+                        language={turn.codeLanguage || "java"}
+                        title={LANGUAGE_LABELS[turn.codeLanguage || "java"]}
+                        code={turn.code}
+                      />
                     )}
                   </div>
                 );

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CodeBlock } from "./CodeBlock";
 import {
   ArrowLeft,
   ArrowRight,
@@ -320,9 +321,11 @@ export function StageArena({
         )}
 
         {currentItem.codeSnippet && (
-          <pre className="rounded-xl bg-slate-950 text-slate-100 p-4 text-xs font-mono overflow-x-auto border border-slate-800 leading-relaxed">
-            <code>{currentItem.codeSnippet}</code>
-          </pre>
+          <CodeBlock
+            language={journey.track === "java-spring" ? "java" : "typescript"}
+            code={currentItem.codeSnippet}
+            className="my-0"
+          />
         )}
 
         <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white leading-snug">

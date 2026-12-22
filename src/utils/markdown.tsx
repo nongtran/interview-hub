@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Check, Copy } from "lucide-react";
+import React from "react";
+import { CodeBlock } from "../components/CodeBlock";
 
 interface Block {
   type: "code" | "text";
@@ -65,43 +65,6 @@ function renderInline(text: string): React.ReactNode[] {
   });
 }
 
-function CodeBlock({ language, content }: { language: string; content: string }) {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(content);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    } catch {
-      // Clipboard unavailable
-    }
-  };
-
-  return (
-    <div className="my-3 rounded-xl border-2 border-slate-200 dark:border-slate-800 bg-slate-950 text-slate-100 overflow-hidden">
-      <div className="flex items-center justify-between px-3.5 py-1.5 border-b border-slate-800 bg-slate-900/90 text-xs text-slate-400">
-        <span className="font-mono">{language}</span>
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
-        >
-          {copied ? (
-            <Check className="w-3.5 h-3.5 text-emerald-400" />
-          ) : (
-            <Copy className="w-3.5 h-3.5" />
-          )}
-          <span>{copied ? "Copied" : "Copy"}</span>
-        </button>
-      </div>
-      <pre className="p-3.5 overflow-x-auto text-xs leading-relaxed font-mono">
-        <code>{content}</code>
-      </pre>
-    </div>
-  );
-}
-
 export function RichMessage({ content }: { content: string }) {
   const blocks = parseBlocks(content);
 
@@ -113,7 +76,7 @@ export function RichMessage({ content }: { content: string }) {
             <CodeBlock
               key={blockIdx}
               language={block.language || "code"}
-              content={block.content}
+              code={block.content}
             />
           );
         }

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { CodeBlock } from "./CodeBlock";
 import {
   AlertTriangle,
   BookOpen,
@@ -295,9 +296,12 @@ export function ResourcesView({ onOpenQa }: ResourcesViewProps) {
                 </p>
               </div>
 
-              <pre className="rounded-xl bg-slate-950 text-emerald-300 font-mono text-xs sm:text-sm p-4 overflow-x-auto leading-relaxed border border-slate-800">
-                <code>{sheet.formulaBlock}</code>
-              </pre>
+              <CodeBlock
+                language="architecture"
+                title={sheet.title}
+                code={sheet.formulaBlock}
+                className="my-0"
+              />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {sheet.highlights.map((h, i) => (
