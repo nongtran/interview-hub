@@ -105,9 +105,21 @@ function buildSeededSrsDeck(): Record<string, SRSCard> {
   return deck;
 }
 
+const LEGACY_LESSON_ID_MAP: Record<string, string> = {
+  "lesson-alg-basic-window": "lesson-alg-08-sliding-window",
+  "lesson-alg-int-lru-dag": "lesson-alg-07-linked-list",
+  "lesson-alg-adv-heaps-dp": "lesson-alg-12-heap",
+};
+
+export function migrateCompletedLessonIds(ids: string[]): string[] {
+  return Array.from(new Set(ids.map((id) => LEGACY_LESSON_ID_MAP[id] ?? id)));
+}
+
 export function createInitialProgress(): UserProgress {
   const legacyLessons =
-    typeof window !== "undefined" ? loadCompletedLessons() : [];
+    typeof window !== "undefined"
+      ? migrateCompletedLessonIds(loadCompletedLessons())
+      : [];
   return {
     version: 2,
     xp: legacyLessons.length * 35,
@@ -172,7 +184,7 @@ function normalizeProgress(raw: Partial<UserProgress>): UserProgress {
     lastActiveDate: lastActive,
     completedStages: raw.completedStages || {},
     completedLessonIds: Array.isArray(raw.completedLessonIds)
-      ? raw.completedLessonIds
+      ? migrateCompletedLessonIds(raw.completedLessonIds)
       : base.completedLessonIds,
     completedGuideIds: Array.isArray(raw.completedGuideIds)
       ? raw.completedGuideIds

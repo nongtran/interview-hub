@@ -139,15 +139,15 @@ export const TRACKS: TrackMeta[] = [
     emoji: "🧮",
     theme: "sky",
     isFlagship: false,
-    tagline: "Data structures, complexity trade-offs, and optimal live problem solving",
+    tagline: "15-topic DSA roadmap: foundations, pointer patterns, trees, heaps, backtracking, DP & graphs",
     description:
-      "Practice reasoning aloud through sliding windows, graphs, tries, heaps, and dynamic programming while justifying Big-O time/space complexity and edge cases.",
+      "Master the complete 15-topic coding interview dependency tree—from Arrays, Stack/Queue, Hashing, Two Pointers, Prefix Sum & Sorting through Linked Lists, Sliding Window, Binary Search, Trees, Recursion & Heaps to Backtracking, Dynamic Programming, and Graphs.",
     defaultLanguage: "java",
     corePillars: [
-      "Hash & Cache Structures",
-      "Graphs & Shortest Paths",
-      "Dynamic Programming",
-      "Streaming & Heaps",
+      "Foundations: Arrays, Hashing & Sorting",
+      "Linear & Search: Pointers, Window & Binary Search",
+      "Hierarchical: Trees, Recursion & Heaps",
+      "Advanced: Backtracking, DP & Graphs",
     ],
   },
   {
@@ -837,6 +837,222 @@ const BASE_QUESTION_BANK: InterviewQuestion[] = [
 
   // ======================== ALGORITHMS ========================
   {
+    id: "alg-basic-arrays",
+    track: "algorithms",
+    level: "basic",
+    subtopic: "Arrays & In-Place Scans",
+    title: "Maximum Subarray Sum (Kadane) & Product of Array Except Self",
+    prompt:
+      "First, find the contiguous subarray with the largest sum in O(n) time and O(1) space (handling all-negative inputs). Then, given an integer array nums, return an array answer where answer[i] is the product of all elements except nums[i] in O(n) time without using division and using O(1) extra space beyond the output array.",
+    interviewerIntent:
+      "Tests clean loop invariants, handling all-negative and zero edge cases, and replacing extra prefix/suffix arrays with in-place directional passes.",
+    expectedConcepts: [
+      "Kadane's recurrence: cur = max(nums[i], cur + nums[i]) initialized at nums[0]",
+      "Handling all-negative arrays without returning 0",
+      "Left prefix product pass written directly into output array",
+      "Right suffix scalar accumulator pass in O(1) extra space",
+      "Safe handling of single and multiple zeros without division",
+    ],
+    recommendedLanguage: "java",
+    starterTemplate: `public int[] productExceptSelf(int[] nums) {\n  // O(n) time, O(1) extra space (excluding output), no division\n  return new int[nums.length];\n}`,
+    estimatedMinutes: 20,
+    seniorAnswer:
+      "For Kadane's algorithm, initialize both `cur` and `best` to `nums[0]` and iterate from index 1, updating `cur = Math.max(nums[i], cur + nums[i])` and `best = Math.max(best, cur)` in O(n) time and O(1) space. For Product Except Self, perform a left-to-right pass storing prefix products `res[i] = res[i-1] * nums[i-1]` (with `res[0] = 1`), then a right-to-left pass maintaining a single `int suffix = 1`, multiplying `res[i] *= suffix` and updating `suffix *= nums[i]`.",
+    staffUpgrade:
+      "Discuss integer overflow bounds (upgrading accumulators to `long` or modular arithmetic when required), circular-array Kadane follow-up (`max(normalMax, totalSum - normalMin)` with the all-negative guard), and CPU cache locality benefits of contiguous arrays over linked structures.",
+    redFlags: [
+      "Initializing Kadane's `best = 0`, which fails when all numbers are negative.",
+      "Computing `totalProduct / nums[i]`, crashing on zeros and violating the no-division constraint.",
+    ],
+    followUpProbes: [
+      "How would you adapt Kadane's algorithm if the array were circular?",
+      "How do you return the actual start and end indices of the maximum subarray?",
+    ],
+    tradeOffs: [
+      "Two separate prefix[]/suffix[] arrays are slightly more readable (O(n) extra space) vs reusing the output array + scalar suffix (O(1) extra space).",
+    ],
+  },
+  {
+    id: "alg-basic-stack-queue",
+    track: "algorithms",
+    level: "basic",
+    subtopic: "Stack, Queue & Monotonic Deque",
+    title: "Monotonic Stack (Next Greater Element) & O(n) Sliding Window Maximum",
+    prompt:
+      "Given an array of daily temperatures, return for each day how many days you must wait for a warmer temperature in O(n) time. As a follow-up, given an integer array nums and window size k, return the maximum element in every sliding window of size k in strict O(n) time.",
+    interviewerIntent:
+      "Evaluates monotonic stack/deque invariants, amortized O(n) proof, and storing indices rather than raw values in Java's ArrayDeque.",
+    expectedConcepts: [
+      "ArrayDeque over legacy synchronized java.util.Stack",
+      "Monotonic decreasing stack storing unresolved indices",
+      "Amortized O(n) proof: each index pushed once and popped at most once",
+      "Monotonic deque evicting expired front indices (<= i - k) and dominated back values",
+      "O(n) time & O(k) space vs O(n log k) heap alternative",
+    ],
+    recommendedLanguage: "java",
+    starterTemplate: `public int[] maxSlidingWindow(int[] nums, int k) {\n  // Use a monotonic decreasing ArrayDeque of indices in O(n)\n  return new int[0];\n}`,
+    estimatedMinutes: 25,
+    seniorAnswer:
+      "Use `Deque<Integer> stack = new ArrayDeque<>()` storing indices with decreasing temperatures; whenever `temps[i] > temps[stack.peek()]`, pop `prev` and record `ans[prev] = i - prev`. For Sliding Window Maximum, maintain a monotonic decreasing `ArrayDeque` of indices: evict `peekFirst() <= i - k`, pop back indices while `nums[peekLast()] <= nums[i]`, offer `i`, and read `nums[peekFirst()]` once `i >= k - 1`.",
+    staffUpgrade:
+      "Prove strict O(n) amortized runtime via charging argument (each element enters once and exits at most once) and compare against a max-heap O(n log k) or Sparse Table / Segment Tree when window sizes vary dynamically across queries.",
+    redFlags: [
+      "Using `java.util.Stack` (synchronized Vector overhead) or storing values instead of indices in the deque.",
+      "Calling `peek()`/`pop()` without checking `!dq.isEmpty()`.",
+    ],
+    followUpProbes: [
+      "What if the window size k changes on every query?",
+      "How does a Monotonic Increasing Stack solve Largest Rectangle in Histogram?",
+    ],
+    tradeOffs: [
+      "Monotonic Deque gives O(n) time & O(k) space for fixed/streaming windows, whereas a PriorityQueue is simpler for dynamic arbitrary-priority removals but costs O(n log n).",
+    ],
+  },
+  {
+    id: "alg-basic-hashing",
+    track: "algorithms",
+    level: "basic",
+    subtopic: "Hashing & Frequency Patterns",
+    title: "Longest Consecutive Sequence & O(n*k) Anagram Grouping",
+    prompt:
+      "Given an unsorted array of integers nums, return the length of the longest consecutive elements sequence in O(n) expected time (without sorting). Then explain how you would group an array of lowercase strings into anagram buckets in O(n * k) time instead of O(n * k log k).",
+    interviewerIntent:
+      "Tests trading O(n) space for O(1) lookup, avoiding accidental O(n^2) duplicate walks, and designing collision-free canonical hash keys.",
+    expectedConcepts: [
+      "HashSet deduplication + expanding only when !set.contains(x - 1)",
+      "Iterating over the HashSet (not raw nums) to avoid O(n^2) on duplicate start elements",
+      "26-int frequency signature with delimiter '#' for Group Anagrams",
+      "HashMap load factor (0.75) & Java 8+ Red-Black Tree bucket treeification",
+      "Why int[] cannot be used directly as a HashMap key in Java",
+    ],
+    recommendedLanguage: "java",
+    starterTemplate: `public int longestConsecutive(int[] nums) {\n  // O(n) expected time using HashSet sequence-start detection\n  return 0;\n}`,
+    estimatedMinutes: 20,
+    seniorAnswer:
+      "Load all elements into a `HashSet<Integer>`. Iterate over each unique `x` in the set; if `!set.contains(x - 1)`, count upward (`x + 1, x + 2, ...`) and track the maximum streak. Each element is checked at most twice -> O(n) expected time. For Group Anagrams, build a 26-count array per string and serialize with a `#` delimiter so multi-digit counts never collide.",
+    staffUpgrade:
+      "Explain why iterating over `nums` instead of `set` degrades to O(n^2) when a start element repeats many times, discuss hash-flooding DoS mitigation (Java 8+ treeified buckets -> O(log n) worst-case), and mention Unicode charset handling via `Map<Character, Integer>`.",
+    redFlags: [
+      "Iterating over raw `nums` with duplicates instead of the deduplicated `HashSet`.",
+      "Concatenating character counts without a delimiter (`'1' + '10'` collides with `'11' + '0'`).",
+    ],
+    followUpProbes: [
+      "What if the input contains arbitrary Unicode characters instead of 'a'..'z'?",
+      "How does Java's HashMap handle adversarial hash collisions?",
+    ],
+    tradeOffs: [
+      "HashSet achieves O(n) time & O(n) space vs sorting in O(n log n) time & O(1) extra space.",
+    ],
+  },
+  {
+    id: "alg-basic-two-pointers",
+    track: "algorithms",
+    level: "basic",
+    subtopic: "Two Pointers & Partitioning",
+    title: "Duplicate-Free 3Sum & In-Place Three-Way Partitioning (Dutch National Flag)",
+    prompt:
+      "Given an integer array nums, return all unique triplets [nums[i], nums[j], nums[k]] summing to 0 without using a HashSet of triplets. Then implement an in-place one-pass O(n) algorithm to partition an array of 0s, 1s, and 2s (Dutch National Flag).",
+    interviewerIntent:
+      "Checks sorting + converging pointer invariants, duplicate skipping without extra memory, and 3-way partition pointer discipline.",
+    expectedConcepts: [
+      "Sort in O(n log n) + fix anchor i + converging lo/hi pointers in O(n) -> O(n^2) total",
+      "Early break when nums[i] > 0 and duplicate skipping for anchor, lo, and hi",
+      "Dutch National Flag invariant: [0..lo-1]=0, [lo..mid-1]=1, [hi+1..n-1]=2",
+      "Why mid is NOT incremented after swapping with hi",
+      "O(1) auxiliary space (excluding sort stack & output)",
+    ],
+    recommendedLanguage: "java",
+    starterTemplate: `public List<List<Integer>> threeSum(int[] nums) {\n  // O(n^2) time, no HashSet deduplication\n  return new ArrayList<>();\n}`,
+    estimatedMinutes: 25,
+    seniorAnswer:
+      "Sort `nums`, iterate anchor `i` skipping duplicates (`i > 0 && nums[i] == nums[i-1]`) and breaking when `nums[i] > 0`. Run `lo = i + 1, hi = n - 1`: adjust pointers by sum comparison and advance past duplicate `lo`/`hi` values after recording a match. For Dutch National Flag, maintain `lo = 0, mid = 0, hi = n - 1`: swap 0s with `lo++` & `mid++`, advance `mid++` on 1s, and swap 2s with `hi--` WITHOUT incrementing `mid`.",
+    staffUpgrade:
+      "Generalize 3Sum cleanly to K-Sum via recursive reduction down to 2Sum base case, and explain how 3-way Dutch National Flag partitioning prevents QuickSort from degrading to O(n^2) on arrays with many duplicate keys.",
+    redFlags: [
+      "Incrementing `mid` after swapping with `hi` in Dutch National Flag, leaving uninspected 0s/2s out of place.",
+      "Missing `lo < hi` guard inside inner duplicate-skipping loops.",
+    ],
+    followUpProbes: [
+      "How would you generalize this cleanly to 4Sum or K-Sum?",
+      "How does 3-way partitioning improve QuickSort on duplicate-heavy inputs?",
+    ],
+    tradeOffs: [
+      "Sorting + Two Pointers uses O(1) extra space and clean duplicate skipping, whereas HashSet-based 3Sum avoids sorting input but incurs higher memory and tuple-hashing overhead.",
+    ],
+  },
+  {
+    id: "alg-basic-prefix-sum",
+    track: "algorithms",
+    level: "basic",
+    subtopic: "Prefix Sum & Difference Arrays",
+    title: "Subarray Sum Equals K (With Negatives) & Difference Array Range Updates",
+    prompt:
+      "Given an integer array nums (which may contain negative numbers) and an integer k, return the total number of contiguous subarrays whose sum equals k in O(n) time. Explain why Sliding Window fails here. Then design an O(n + q) algorithm to apply q range-addition updates [l, r, delta] to an array of size n.",
+    interviewerIntent:
+      "Tests recognizing when negative numbers break sliding window monotonicity, seeding prefix frequency maps cleanly, and applying difference arrays.",
+    expectedConcepts: [
+      "Why negative numbers break Sliding Window monotonicity",
+      "Prefix Sum identity: sum(l..r) = P[r+1] - P[l] == k => P[l] = curSum - k",
+      "Seeding prefixFreq.put(0, 1) and querying BEFORE inserting curSum",
+      "Difference Array: diff[l] += delta, diff[r+1] -= delta, then single prefix sweep",
+      "O(n) time & O(n) space vs O(n^2) brute-force",
+    ],
+    recommendedLanguage: "java",
+    starterTemplate: `public int subarraySum(int[] nums, int k) {\n  // O(n) time using Prefix Sum + HashMap\n  return 0;\n}`,
+    estimatedMinutes: 20,
+    seniorAnswer:
+      "Track running `curSum` and a `Map<Integer, Integer> freq` seeded with `(0 -> 1)`. At each element, add `freq.getOrDefault(curSum - k, 0)` to `count`, then increment `freq[curSum]`. For batch range updates `[l, r, delta]`, record `diff[l] += delta` and `diff[r + 1] -= delta` in O(1) per update, then run one O(n) prefix sum sweep to reconstruct the final array.",
+    staffUpgrade:
+      "Extend to 2D submatrix sum equals target (fixing top/bottom rows and running 1D prefix-sum + HashMap across columns in O(R^2 * C)), and contrast offline Difference Arrays against Fenwick Trees / Segment Trees when range updates and range queries are interleaved online.",
+    redFlags: [
+      "Attempting Sliding Window on arrays containing negative integers.",
+      "Forgetting `freq.put(0, 1)` or inserting `curSum` before querying `curSum - k` (breaks k = 0).",
+    ],
+    followUpProbes: [
+      "What if updates and range-sum queries are interleaved online?",
+      "How would you return the LONGEST subarray summing to K instead of the count?",
+    ],
+    tradeOffs: [
+      "Difference Array is O(1) per update and O(n) final read for offline batches; Fenwick Tree (BIT) supports interleaved online updates & queries in O(log n) each.",
+    ],
+  },
+  {
+    id: "alg-basic-sorting",
+    track: "algorithms",
+    level: "basic",
+    subtopic: "Sorting, Comparators & Intervals",
+    title: "Merge Intervals & O(n) Expected Quickselect for Kth Largest",
+    prompt:
+      "Given a collection of intervals [start, end], merge all overlapping intervals using an overflow-safe Java Comparator. Then implement an O(n) average-time algorithm to find the Kth largest element in an unsorted array without sorting the entire array.",
+    interviewerIntent:
+      "Assesses sorting trade-offs (stability, TimSort vs QuickSort), overflow-safe Java comparators, interval merging edge cases, and Quickselect partitioning.",
+    expectedConcepts: [
+      "Overflow-safe Comparator: Integer.compare(a[0], b[0]) instead of a[0] - b[0]",
+      "Handling enclosed intervals via Math.max(last[1], cur[1])",
+      "Randomized Quickselect partitioning in O(n) expected time",
+      "Merge Sort stability & O(n log n) worst-case vs QuickSort O(n^2) adversarial case",
+      "Comparison against size-K Min-Heap O(n log k) for streaming inputs",
+    ],
+    recommendedLanguage: "java",
+    starterTemplate: `public int[][] merge(int[][] intervals) {\n  // Sort by start time safely and merge overlapping intervals\n  return new int[0][];\n}`,
+    estimatedMinutes: 25,
+    seniorAnswer:
+      "Sort intervals with `Arrays.sort(intervals, (a, b) -> Integer.compare(a[0], b[0]))`. Iterate through intervals: if the merged list is empty or `last[1] < cur[0]`, append a copy; otherwise extend `last[1] = Math.max(last[1], cur[1])`. For Kth largest, run iterative Quickselect with a random pivot targeting index `n - k` in O(n) average time and O(1) extra space.",
+    staffUpgrade:
+      "Discuss TimSort's stability guarantee for Java Object sorting vs Dual-Pivot QuickSort for primitives, explain why randomized pivot + 3-way Dutch partition eliminates Quickselect's O(n^2) worst case on duplicate-heavy arrays, and contrast Quickselect (mutable in-memory array) with a size-K Min-Heap (immutable/streaming data).",
+    redFlags: [
+      "Writing `(a, b) -> a[0] - b[0]`, which overflows on extreme 32-bit ints.",
+      "Overwriting `last[1] = cur[1]` instead of `Math.max(last[1], cur[1])`.",
+    ],
+    followUpProbes: [
+      "When would you prefer a size-K Min-Heap over Quickselect for Kth Largest?",
+      "How do you count the minimum number of meeting rooms required for overlapping intervals?",
+    ],
+    tradeOffs: [
+      "Quickselect is O(n) average & O(1) space in-place but mutates the array and has O(n^2) worst-case; Min-Heap is guaranteed O(n log k), non-destructive, and works on streams.",
+    ],
+  },
+  {
     id: "alg-basic-sliding-window",
     track: "algorithms",
     level: "basic",
@@ -861,7 +1077,7 @@ const BASE_QUESTION_BANK: InterviewQuestion[] = [
     id: "alg-int-lru-cache",
     track: "algorithms",
     level: "intermediate",
-    subtopic: "Data Structure Design",
+    subtopic: "Linked List & Cache Design",
     title: "Design an O(1) Thread-Safe LRU Cache with TTL Expiration",
     prompt:
       "Design and implement an LRU Cache supporting get(key) and put(key, value) in strict O(1) time. Then extend your design to handle concurrent reads/writes safely in Java and support per-entry TTL expiration without degrading get() latency.",
@@ -877,6 +1093,114 @@ const BASE_QUESTION_BANK: InterviewQuestion[] = [
     recommendedLanguage: "java",
     starterTemplate: `class LruCache<K, V> {\n  private final int capacity;\n  public LruCache(int capacity) { this.capacity = capacity; }\n  public V get(K key) { return null; }\n  public void put(K key, V value) {}\n}`,
     estimatedMinutes: 25,
+  },
+  {
+    id: "alg-int-binary-search",
+    track: "algorithms",
+    level: "intermediate",
+    subtopic: "Binary Search & Answer Spaces",
+    title: "Search in Rotated Sorted Array & Capacity to Ship Packages in D Days",
+    prompt:
+      "First, search for a target in a rotated sorted array with distinct integers in O(log n) time. Second, given package weights in order and D days, find the minimum ship capacity required to ship all packages within D days—proving the monotonic feasibility invariant and avoiding overflow.",
+    interviewerIntent:
+      "Tests bug-free binary search boundary conditions, sorted-half elimination, and recognizing Binary Search on Answer Spaces.",
+    expectedConcepts: [
+      "Overflow-safe mid = lo + (hi - lo) / 2",
+      "Sorted-half check in rotated array (nums[lo] <= nums[mid])",
+      "Binary Search on Answer bounds [max(weights), sum(weights)] using long",
+      "O(n) greedy feasibility predicate canShip(capacity)",
+      "Avoiding infinite loops when pairing hi = mid with lo = mid + 1",
+    ],
+    recommendedLanguage: "java",
+    starterTemplate: `public int shipWithinDays(int[] weights, int days) {\n  // Binary Search on Answer in O(n log(sum(weights)))\n  return 0;\n}`,
+    estimatedMinutes: 25,
+    seniorAnswer:
+      "For rotated array search, check if `nums[lo] <= nums[mid]` (left half sorted): if `target` lies in `[nums[lo], nums[mid])`, move `hi = mid - 1`, else `lo = mid + 1`; symmetrically for the right half. For shipping capacity, set `lo = max(weights)`, `hi = sum(weights)` (as `long`), and run `while (lo < hi)`: if `canShip(mid)` succeeds, tighten `hi = mid`, else `lo = mid + 1`.",
+    staffUpgrade:
+      "Explain how duplicate elements in a rotated array degrade worst-case search to O(n) (when `nums[lo] == nums[mid] == nums[hi]`), and show how Binary Search on Answer beats O(n^2 * D) DP in both time O(n log Sum) and space O(1).",
+    redFlags: [
+      "Setting `lo = 0` instead of `max(weights)` or writing `(lo + hi) / 2` with `int`.",
+      "Using `lo = mid` with floor-rounded `mid`, causing an infinite loop when `hi == lo + 1`.",
+    ],
+    followUpProbes: [
+      "How does Search in Rotated Sorted Array change if duplicates are allowed?",
+      "How do you adapt Binary Search to floating-point answer spaces (precision eps)?",
+    ],
+    tradeOffs: [
+      "Binary Search on Answer achieves O(n log Sum) & O(1) space when greedy verification holds; DP is needed when constraints break monotonicity (e.g., negative weights).",
+    ],
+  },
+  {
+    id: "alg-int-tree",
+    track: "algorithms",
+    level: "intermediate",
+    subtopic: "Trees, BSTs & Prefix Trie",
+    title: "Validate Binary Search Tree, Lowest Common Ancestor & Prefix Trie",
+    prompt:
+      "Implement `isValidBST(TreeNode root)` verifying the global BST invariant across all descendants, then implement `lowestCommonAncestor(root, p, q)` on a general binary tree in O(n) time. Finally, design a Prefix Trie supporting `insert`, `search`, and `startsWith` in O(L) time.",
+    interviewerIntent:
+      "Tests top-down bound propagation vs bottom-up subtree aggregation, exact O(h) space analysis, and Trie memory/speed trade-offs.",
+    expectedConcepts: [
+      "Top-down (min, max) long bounds for BST validation (handling Integer.MIN/MAX)",
+      "Bottom-up postorder LCA returning p, q, split-point root, or null",
+      "Exact DFS space complexity O(h): O(log n) balanced vs O(n) skewed",
+      "Prefix Trie node array (`TrieNode[26]`) vs HashMap children for Unicode",
+      "O(L) prefix lookup independent of total dictionary size N",
+    ],
+    recommendedLanguage: "java",
+    starterTemplate: `public boolean isValidBST(TreeNode root) {\n  // Propagate strict (min, max) bounds top-down\n  return false;\n}`,
+    estimatedMinutes: 25,
+    seniorAnswer:
+      "Validate BST by recursing `valid(node, Long.MIN_VALUE, Long.MAX_VALUE)` and checking `min < node.val < max` before narrowing bounds to `(min, node.val)` left and `(node.val, max)` right. For LCA, return `root` if `root == null || root == p || root == q`; recurse left and right; if both are non-null, `root` is the LCA, otherwise return whichever side is non-null.",
+    staffUpgrade:
+      "Compare `TrieNode[26]` (fast, predictable array indexing, higher memory when sparse) vs `Map<Character, TrieNode>` (Unicode-safe, compact on sparse prefixes) and Compressed Radix Trees (Patricia Tries) used in HTTP routers and IP routing tables.",
+    redFlags: [
+      "Checking only immediate children (`left.val < node.val < right.val`) for BST validation.",
+      "Using `Integer.MIN_VALUE` / `Integer.MAX_VALUE` as exclusive bounds when a node's value can equal `Integer.MIN_VALUE`.",
+    ],
+    followUpProbes: [
+      "How does LCA simplify if the tree is guaranteed to be a valid BST?",
+      "What if `p` or `q` might NOT exist in the tree during LCA?",
+    ],
+    tradeOffs: [
+      "Trie gives O(L) prefix queries and shared prefix compression, whereas a HashSet only supports exact O(L) word lookups (not `startsWith`).",
+    ],
+  },
+  {
+    id: "alg-int-recursion",
+    track: "algorithms",
+    level: "intermediate",
+    subtopic: "Recursion & Call Stack",
+    title: "Fast Exponentiation (pow(x, n)) & Stack-Safe Iterative Tree Traversal",
+    prompt:
+      "Implement `myPow(double x, int n)` in O(log n) time safely handling negative exponents including `Integer.MIN_VALUE`. Then explain why deep recursion on a 200,000-node skewed tree crashes in Java even if tail-recursive, and rewrite Inorder Tree Traversal iteratively using an explicit `ArrayDeque`.",
+    interviewerIntent:
+      "Evaluates divide-and-conquer recurrence analysis, integer edge-case hygiene, and JVM call-stack vs heap-stack engineering judgment.",
+    expectedConcepts: [
+      "Binary exponentiation recurrence T(n) = T(n/2) + O(1) -> O(log n) time & stack",
+      "Widening `int n` to `long exp` before negating `-Integer.MIN_VALUE`",
+      "JVM does NOT perform Tail Call Optimization (TCO)",
+      "Converting recursive DFS into explicit Heap `ArrayDeque` loop",
+      "Distinguishing total work (time) from max call depth (stack space)",
+    ],
+    recommendedLanguage: "java",
+    starterTemplate: `public double myPow(double x, int n) {\n  // O(log n) binary exponentiation, safe for Integer.MIN_VALUE\n  return 1.0;\n}`,
+    estimatedMinutes: 20,
+    seniorAnswer:
+      "Widen `long exp = n`; if `exp < 0`, invert `x = 1.0 / x` and negate `exp = -exp`. Recurse `half = fastPow(x, exp / 2)` and return `exp % 2 == 0 ? half * half : half * half * x` (or run iteratively via bit-shifting `exp >>= 1` in O(1) space). For deep skewed trees, use `Deque<TreeNode> stack = new ArrayDeque<>()` pushing left spines onto the heap to avoid `StackOverflowError`.",
+    staffUpgrade:
+      "Compare iterative binary exponentiation (O(1) space, zero stack frames) vs recursive (O(log n) stack), and discuss Morris Traversal for O(1) auxiliary space tree traversal (plus why mutating tree pointers temporarily is unsafe under concurrent readers).",
+    redFlags: [
+      "Negating `int n` directly when `n == Integer.MIN_VALUE`, causing infinite recursion.",
+      "Claiming Java optimizes tail-recursive methods to O(1) stack space.",
+    ],
+    followUpProbes: [
+      "Can you implement `myPow` iteratively in O(log n) time and O(1) space?",
+      "What are the concurrency trade-offs of Morris Traversal?",
+    ],
+    tradeOffs: [
+      "Recursive DFS is concise and clear for balanced trees (depth <= 10^3); explicit Heap `ArrayDeque` is mandatory in production Java for unbounded-depth graphs/trees.",
+    ],
   },
   {
     id: "alg-int-topo-sort",
@@ -919,6 +1243,42 @@ const BASE_QUESTION_BANK: InterviewQuestion[] = [
     recommendedLanguage: "java",
     starterTemplate: `public Iterator<LogEvent> mergeStreams(List<Iterator<LogEvent>> streams) {\n  // Implement lazy O(N log K) k-way merge iterator\n  return null;\n}`,
     estimatedMinutes: 25,
+  },
+  {
+    id: "alg-adv-backtracking",
+    track: "algorithms",
+    level: "advanced",
+    subtopic: "Backtracking & Constraint Pruning",
+    title: "Combination Sum II (Duplicate Pruning) & N-Queens O(1) Diagonal Tracking",
+    prompt:
+      "Given an array of candidate integers (which may contain duplicates) and a target, find all unique combinations where each candidate is used at most once, without using a HashSet of lists. Then explain how to prune N-Queens validity checks in O(1) per placement.",
+    interviewerIntent:
+      "Tests Choose -> Explore -> Unchoose discipline, sorted sibling-level duplicate skipping, snapshot copying, and O(1) constraint sets.",
+    expectedConcepts: [
+      "Sorting candidates to enable both `a[i] > remain` early break and sibling duplicate skip",
+      "Exact guard `i > start && a[i] == a[i - 1]` (vs buggy `i > 0`)",
+      "Copying mutable `path` via `new ArrayList<>(path)` at base cases",
+      "N-Queens O(1) boolean arrays for `cols[c]`, `diag1[r - c + n]`, `diag2[r + c]`",
+      "State-space complexity analysis O(n * 2^n) / O(N!) pruned",
+    ],
+    recommendedLanguage: "java",
+    starterTemplate: `public List<List<Integer>> combinationSum2(int[] candidates, int target) {\n  // Sort + backtrack with sibling duplicate skipping\n  return new ArrayList<>();\n}`,
+    estimatedMinutes: 25,
+    seniorAnswer:
+      "Sort `candidates` and backtrack with `(remain, start, path)`. At `remain == 0`, add `new ArrayList<>(path)`. Loop `i = start..n-1`: break if `a[i] > remain`, continue if `i > start && a[i] == a[i - 1]`, choose `path.add(a[i])`, recurse `i + 1`, and unchoose `path.remove(path.size() - 1)`. For N-Queens, place one queen per row and check `cols[c]`, `diag1[row - col + n]`, and `diag2[row + col]` in O(1).",
+    staffUpgrade:
+      "Explain bitmask optimization for N-Queens (`cols`, `d1`, `d2` as `int` bitmasks using `avail = ((1 << n) - 1) & ~(cols | d1 | d2)` and lowest-set-bit extraction `bit = avail & -avail`) to speed up pruning by ~10x, and clarify when overlapping subproblems let you switch from Backtracking to DP.",
+    redFlags: [
+      "Adding `res.add(path)` without copying, producing empty lists at the end.",
+      "Writing `i > 0` instead of `i > start` for duplicate skipping.",
+    ],
+    followUpProbes: [
+      "When should you switch from Backtracking to Dynamic Programming?",
+      "How would you adapt N-Queens using bitmasks for N <= 32?",
+    ],
+    tradeOffs: [
+      "Sorting + `i > start` duplicate skipping uses O(1) extra memory and prunes entire duplicate subtrees early, whereas post-filtering with a `Set<List<Integer>>` wastes exponential work exploring duplicate branches.",
+    ],
   },
   {
     id: "alg-adv-dp-partition",

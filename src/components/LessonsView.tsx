@@ -22,6 +22,10 @@ import {
   TRACK_MAP,
 } from "../data/curriculum";
 import { LESSONS, getLessonsByTrack, type Lesson } from "../data/lessons";
+import {
+  getAlgorithmPrerequisites,
+  getAlgorithmUnlocks,
+} from "../data/lessons/algorithms";
 import { JOURNEY_THEMES } from "../lib/themes";
 import { requestLessonAnswer } from "../services/aiClient";
 import type {
@@ -29,6 +33,8 @@ import type {
   SessionLaunchConfig,
   TrackId,
 } from "../types/interview";
+import { AlgorithmDiagram } from "./AlgorithmDiagram";
+import { AlgorithmsRoadmapGraph } from "./AlgorithmsRoadmapGraph";
 import { CodeBlock } from "./CodeBlock";
 import { DesignPatternDiagram } from "./DesignPatternDiagram";
 import { RichMessage } from "../utils/markdown";
@@ -111,8 +117,31 @@ export function LessonsView({
   const trackReviewedCount = trackLessons.filter((l) =>
     completedLessonIds.includes(l.id)
   ).length;
-  const totalReviewedCount = completedLessonIds.length;
+  const totalReviewedCount = LESSONS.filter((l) =>
+    completedLessonIds.includes(l.id)
+  ).length;
   const isLessonReviewed = completedLessonIds.includes(activeLesson.id);
+
+  const algorithmPrereqs = useMemo(
+    () =>
+      activeLesson.track === "algorithms"
+        ? getAlgorithmPrerequisites(activeLesson.id)
+        : [],
+    [activeLesson.id, activeLesson.track]
+  );
+
+  const algorithmUnlocks = useMemo(
+    () =>
+      activeLesson.track === "algorithms"
+        ? getAlgorithmUnlocks(activeLesson.id)
+        : [],
+    [activeLesson.id, activeLesson.track]
+  );
+
+  const handleJumpToLesson = (lessonId: string) => {
+    setLevelFilter("all");
+    setSelectedLessonId(lessonId);
+  };
 
   const linkedQuestion = QUESTION_BANK.find(
     (q) => q.id === activeLesson.linkedQuestionId
@@ -218,6 +247,15 @@ export function LessonsView({
           ))}
         </div>
       </div>
+
+      {/* Algorithms Interactive Roadmap Graph */}
+      {selectedTrack === "algorithms" && (
+        <AlgorithmsRoadmapGraph
+          activeLessonId={activeLesson.id}
+          completedLessonIds={completedLessonIds}
+          onSelectLesson={handleJumpToLesson}
+        />
+      )}
 
       {/* Main Split: Syllabus Index + Lesson Reader */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -361,6 +399,33 @@ export function LessonsView({
             <p className="text-sm sm:text-[15px] text-slate-700 dark:text-slate-200 leading-relaxed pt-1">
               {activeLesson.summary}
             </p>
+
+            {/* DAG Prerequisites Chips (Algorithms Track) */}
+            {algorithmPrereqs.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 pt-2">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                  Prerequisites:
+                </span>
+                {algorithmPrereqs.map((node) => {
+                  const done = completedLessonIds.includes(node.lessonId);
+                  return (
+                    <button
+                      key={node.lessonId}
+                      type="button"
+                      onClick={() => handleJumpToLesson(node.lessonId)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                        done
+                          ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:border-emerald-500"
+                          : "bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-sky-400"
+                      }`}
+                    >
+                      {done && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />}
+                      {node.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Learning Objectives */}
@@ -391,6 +456,11 @@ export function LessonsView({
             </div>
           )}
 
+          {/* Visual Mental Model Diagram */}
+          {activeLesson.visual && (
+            <AlgorithmDiagram visual={activeLesson.visual} />
+          )}
+
           {/* Visual Architecture Diagram (Design Patterns) */}
           <DesignPatternDiagram lessonId={activeLesson.id} />
 
@@ -417,7 +487,7 @@ export function LessonsView({
                 <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
                   {section.heading}
                 </h3>
-                <p className="text-sm sm:text-[15px] text-slate-700 dark:text-slate-200 leading-relaxed">
+                <p className="text-sm sm:text-[15px] text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
                   {section.body}
                 </p>
 
@@ -479,6 +549,7 @@ export function LessonsView({
                 {section.code && (
                   <CodeBlock
                     language={section.code.language}
+                    title={section.code.title}
                     code={section.code.snippet}
                   />
                 )}
@@ -502,6 +573,30 @@ export function LessonsView({
               </section>
             ))}
           </div>
+
+          {/* Glossary / Key Terminology */}
+          {activeLesson.glossary && activeLesson.glossary.length > 0 && (
+            <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 p-5 space-y-3">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Key Terminology &amp; Invariants
+              </h3>
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {activeLesson.glossary.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3 space-y-1"
+                  >
+                    <dt className="text-xs font-extrabold text-slate-900 dark:text-white">
+                      {item.term}
+                    </dt>
+                    <dd className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {item.definition}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
 
           {/* Interview Script */}
           {activeLesson.interviewScript && (
@@ -660,6 +755,30 @@ export function LessonsView({
               </div>
             )}
           </div>
+
+          {/* Unlocks Next (Algorithms DAG Progression) */}
+          {algorithmUnlocks.length > 0 && (
+            <div className="rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900 p-4 flex flex-wrap items-center gap-2">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-300 mr-1">
+                Unlocks Next in Roadmap:
+              </span>
+              {algorithmUnlocks.map((node) => (
+                <button
+                  key={node.lessonId}
+                  type="button"
+                  onClick={() => {
+                    onMarkLessonCompleted(activeLesson.id);
+                    handleJumpToLesson(node.lessonId);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border-2 border-sky-200 dark:border-sky-800 text-xs font-extrabold text-sky-700 dark:text-sky-300 hover:border-sky-500 transition cursor-pointer"
+                >
+                  {node.label}
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Footer Action Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t-2 border-slate-100 dark:border-slate-800">

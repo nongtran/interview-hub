@@ -1,6 +1,7 @@
 import type { DifficultyLevel, TrackId } from "../types/interview";
 import { AI_AGENTS_LESSONS } from "./lessons/aiAgentsLessons";
 import { AI_SDLC_LESSONS } from "./lessons/aiSdlcLessons";
+import { ALGORITHMS_LESSONS } from "./lessons/algorithms";
 import { DESIGN_PATTERNS_LESSONS } from "./lessons/designPatterns";
 import { FDE_LESSONS } from "./lessons/fdeLessons";
 import { STAFF_UPGRADES_LESSONS } from "./lessons/staffUpgradesLessons";
@@ -17,6 +18,29 @@ export interface LessonGlossaryItem {
   definition: string;
 }
 
+export type AlgorithmVisualId =
+  | "arrays"
+  | "stack-queue"
+  | "hashing"
+  | "two-pointers"
+  | "prefix-sum"
+  | "sorting"
+  | "linked-list"
+  | "sliding-window"
+  | "binary-search"
+  | "tree"
+  | "recursion"
+  | "heap"
+  | "backtracking"
+  | "dp"
+  | "graph";
+
+export interface LessonVisual {
+  id: AlgorithmVisualId;
+  title: string;
+  caption: string;
+}
+
 export interface LessonSection {
   heading: string;
   body: string;
@@ -29,6 +53,7 @@ export interface LessonSection {
   table?: LessonComparisonTable;
   code?: {
     language: string;
+    title?: string;
     snippet: string;
   };
 }
@@ -60,6 +85,7 @@ export interface Lesson {
     title: string;
     body: string;
   };
+  visual?: LessonVisual;
   keyTakeaways: string[];
   sections: LessonSection[];
   glossary?: LessonGlossaryItem[];
@@ -396,154 +422,7 @@ export const LESSONS: Lesson[] = [
   ...SYSTEM_DESIGN_LESSONS,
 
   // ===================== ALGORITHMS =====================
-  {
-    id: "lesson-alg-basic-window",
-    track: "algorithms",
-    level: "basic",
-    order: 1,
-    title: "Sliding Window & Two-Pointer Invariants",
-    subtitle: "Converting O(n^2) brute-force subarray scans into clean O(n) single-pass solutions",
-    readMinutes: 7,
-    summary:
-      "Sliding window problems test whether you can state a crisp loop invariant, maintain incremental window state in O(1), and analyze exact time and space bounds.",
-    keyTakeaways: [
-      "Expand the right pointer to include new elements; shrink the left pointer only while the window violates the constraint (e.g., distinct chars > k).",
-      "Each index is visited at most twice (once by right, once by left), guaranteeing amortized O(n) time.",
-      "Use a HashMap (or fixed int[128] array for ASCII) to track frequencies and remove zero-count keys immediately so map.size() equals distinct count.",
-      "Always verify edge cases aloud: k = 0, empty string, single character, and full Unicode inputs.",
-    ],
-    sections: [
-      {
-        heading: "1. Template Invariant",
-        body: "Maintain a frequency map over s[left..right]. After adding s[right], advance left in a while loop until map.size() <= k, decrementing counts and deleting keys reaching zero. Then update maxLen = Math.max(maxLen, right - left + 1).",
-        code: {
-          language: "java",
-          snippet: `Map<Character, Integer> freq = new HashMap<>();\nint left = 0, best = 0;\nfor (int right = 0; right < s.length(); right++) {\n  char c = s.charAt(right);\n  freq.merge(c, 1, Integer::sum);\n  while (freq.size() > k) {\n    char out = s.charAt(left++);\n    if (freq.merge(out, -1, Integer::sum) == 0) freq.remove(out);\n  }\n  best = Math.max(best, right - left + 1);\n}`,
-        },
-      },
-      {
-        heading: "2. Unbounded Stream Follow-Up",
-        body: "If characters arrive as a stream and you cannot index s[left], store each character's LAST seen index in a LinkedHashMap (access-ordered). When size exceeds k, evict the entry with the smallest last-seen index in O(1) and jump left to evictedIndex + 1.",
-      },
-    ],
-    interviewPitfalls: [
-      "Leaving keys with count 0 inside the HashMap, breaking freq.size() checks.",
-      "Forgetting that space complexity is O(min(n, k, alphabetSize)), not blindly O(n).",
-    ],
-    quickCheck: [
-      {
-        question:
-          "Why is the nested while-loop inside a sliding window still O(n) overall time complexity?",
-        options: [
-          "Because HashMap operations are O(log n)",
-          "Because the left pointer only moves forward and can increment at most n times across the entire execution",
-          "Because the outer loop skips elements",
-          "Because Java optimizes while loops into O(1)",
-        ],
-        correctIndex: 1,
-        explanation:
-          "Both left and right move monotonically from 0 to n - 1, giving at most 2n pointer transitions total.",
-      },
-    ],
-    linkedQuestionId: "alg-basic-sliding-window",
-  },
-  {
-    id: "lesson-alg-int-lru-dag",
-    track: "algorithms",
-    level: "intermediate",
-    order: 2,
-    title: "O(1) Cache Design (LRU) & Graph Topological Sort (Kahn's BFS)",
-    subtitle: "Pointer invariants, sentinel nodes, in-degree tracking, and cycle detection",
-    readMinutes: 8,
-    summary:
-      "Data structure design and DAG scheduling are among the most frequent mid-to-senior coding questions because they combine clean abstraction with tricky edge cases.",
-    keyTakeaways: [
-      "LRU Cache pairs HashMap<K, Node> (O(1) lookup) with a Doubly Linked List (O(1) move-to-front and tail eviction).",
-      "Always use dummy sentinel head and tail nodes in a doubly linked list to eliminate null-check branches.",
-      "Kahn's BFS topological sort enqueues all 0-in-degree nodes; processing queue layers naturally counts minimum parallel waves.",
-      "If processedNodes < totalNodes when the queue empties, the directed graph contains a cycle.",
-    ],
-    sections: [
-      {
-        heading: "1. Sentinel Doubly Linked List Helpers",
-        body: "Isolate pointer mutations into two tiny private methods: unlink(Node) and insertAfterHead(Node). Every get() and put() composes those two operations cleanly without pointer corruption.",
-      },
-      {
-        heading: "2. Concurrency & TTL Extensions",
-        body: "In interviews, expect a follow-up on thread safety: a single ReentrantLock serializes all reads (since get() mutates list order!). Mention lock striping (sharded segments like Caffeine/ConcurrentHashMap) and lazy TTL expiration on access + background sweep.",
-      },
-    ],
-    interviewPitfalls: [
-      "Forgetting to store the key inside the linked-list Node—you need tail.prev.key to delete the evicted entry from the HashMap.",
-      "Using a ReentrantReadWriteLock for LRU get() while mutating linked-list pointers under a read lock (data race!).",
-    ],
-    quickCheck: [
-      {
-        question:
-          "Why does each Node in an LRU Cache doubly linked list need to store both key and value?",
-        options: [
-          "To sort keys alphabetically",
-          "So when evicting the tail node at capacity, you know which key to remove from the HashMap in O(1)",
-          "To support null values",
-          "Because HashMap cannot store references",
-        ],
-        correctIndex: 1,
-        explanation:
-          "Eviction pops the least-recently-used node from the list tail; storing key on the node lets you call map.remove(evicted.key) in O(1).",
-      },
-    ],
-    linkedQuestionId: "alg-int-lru-cache",
-  },
-  {
-    id: "lesson-alg-adv-heaps-dp",
-    track: "algorithms",
-    level: "advanced",
-    order: 3,
-    title: "K-Way Heap Merging & Binary Search on Answer Spaces",
-    subtitle: "O(N log K) streaming merges, external sort chunks, and monotonic feasibility checks",
-    readMinutes: 9,
-    summary:
-      "Senior algorithm interviews reward spotting when a problem collapses from O(N^2 * K) DP into O(N log(Sum)) binary search, or scales cleanly beyond RAM using heaps.",
-    keyTakeaways: [
-      "A Min-Heap (PriorityQueue) of size K merges K sorted iterators lazily in O(N log K) time and O(K) memory.",
-      "For files larger than RAM, sort fixed-size chunks onto disk and run an external K-way merge with buffered I/O readers.",
-      "Whenever a minimization problem has a monotonic predicate feasible(limit) (false, false, ..., true, true), Binary Search on [max(item), sum(items)] + O(N) greedy check beats O(N^2 * K) DP.",
-    ],
-    sections: [
-      {
-        heading: "1. Lazy K-Way Merge Iterator",
-        body: "Seed a PriorityQueue with one wrapper entry (currentValue, iterator) per non-empty stream. Each next() polls the smallest entry and pushes the next element from that exact iterator if available.",
-        code: {
-          language: "java",
-          snippet: `PriorityQueue<StreamCursor> pq = new PriorityQueue<>(\n  Comparator.comparingLong(c -> c.current.timestamp())\n);\nfor (Iterator<LogEvent> it : streams) {\n  if (it.hasNext()) pq.offer(new StreamCursor(it.next(), it));\n}`,
-        },
-      },
-      {
-        heading: "2. Recognizing Binary Search on Answer",
-        body: "When asked to 'minimize the maximum workload/capacity/latency across K partitions', test if you can greedily verify a candidate limit X in O(N). If yes, binary search X with long bounds to prevent integer overflow.",
-      },
-    ],
-    interviewPitfalls: [
-      "Pushing all N elements from all K streams into the heap upfront—wastes O(N) memory and degrades to O(N log N) instead of O(N log K).",
-      "Using int for mid = (lo + hi) / 2 when summing large job weights—always use long and lo + (hi - lo) / 2.",
-    ],
-    quickCheck: [
-      {
-        question:
-          "What is the time and heap-memory complexity of lazily merging N total events across K sorted streams using a min-heap?",
-        options: [
-          "O(N * K) time, O(N) space",
-          "O(N log K) time, O(K) space",
-          "O(N log N) time, O(N) space",
-          "O(K log N) time, O(1) space",
-        ],
-        correctIndex: 1,
-        explanation:
-          "The heap holds at most one active element per stream (size K), and each of the N elements is offered and polled once in O(log K).",
-      },
-    ],
-    linkedQuestionId: "alg-adv-kway-merge",
-  },
+  ...ALGORITHMS_LESSONS,
 
   // ===================== DEVOPS & SRE =====================
   {
