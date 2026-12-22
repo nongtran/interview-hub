@@ -30,6 +30,7 @@ import type {
   TrackId,
 } from "../types/interview";
 import { CodeBlock } from "./CodeBlock";
+import { DesignPatternDiagram } from "./DesignPatternDiagram";
 import { RichMessage } from "../utils/markdown";
 
 interface LessonsViewProps {
@@ -389,6 +390,9 @@ export function LessonsView({
               </p>
             </div>
           )}
+
+          {/* Visual Architecture Diagram (Design Patterns) */}
+          <DesignPatternDiagram lessonId={activeLesson.id} />
 
           {/* Key Takeaways */}
           <div className="rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-5 space-y-2.5">
