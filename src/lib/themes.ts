@@ -91,6 +91,7 @@ export const TRACK_THEME_MAP: Record<TrackId, JourneyTheme> = {
   "ai-agents": "violet",
   "ai-sdlc": "amber",
   fde: "rose",
+  "design-patterns": "violet",
   algorithms: "sky",
   devops: "rose",
   aws: "sky",

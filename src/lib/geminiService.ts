@@ -15,6 +15,8 @@ export const TRACK_LABELS: Record<string, string> = {
   "ai-agents": "AI Agents, MCP, Evals & Agentic Security",
   "ai-sdlc": "AI-SDLC, Spec-Driven Development & Principal Governance",
   fde: "Forward Deployed Engineering (Palantir Decomp, Learning & Enterprise AI Deployment)",
+  "design-patterns":
+    "Object-Oriented Design Patterns (All 23 GoF Patterns in Modern Java 21 & Spring)",
   algorithms: "Algorithms & Data Structures",
   devops: "DevOps, CI/CD, Docker & Kubernetes",
   aws: "AWS Cloud Architecture & Operations",

@@ -4,6 +4,7 @@ import type {
   TrackId,
   TrackMeta,
 } from "../types/interview";
+import { DESIGN_PATTERNS_QUESTIONS } from "./designPatternsQuestions";
 import { FDE_QUESTIONS, FDE_SEEDED_SRS_IDS } from "./fdeQuestions";
 import {
   DEFAULT_SEEDED_SRS_IDS as STAFF_SEEDED_SRS_IDS,
@@ -110,6 +111,25 @@ export const TRACKS: TrackMeta[] = [
       "Learning Round & Rapid Debugging",
       "Enterprise AI & Dirty Data Stacks",
       "Productization & Executive Loops",
+    ],
+  },
+  {
+    id: "design-patterns",
+    name: "Design Patterns",
+    shortName: "Design Patterns",
+    emoji: "🧩",
+    theme: "violet",
+    isFlagship: false,
+    tagline:
+      "All 23 Gang of Four (GoF) patterns in modern Java 21, JDK internals & Spring Boot architecture",
+    description:
+      "Master every Creational, Structural, and Behavioral design pattern with clean Java 21 code examples, real-world JDK/Spring usages, trade-off tables, and interview-ready refactoring heuristics.",
+    defaultLanguage: "java",
+    corePillars: [
+      "Creational Patterns (5)",
+      "Structural Patterns (7)",
+      "Behavioral Patterns (11)",
+      "JDK & Spring Real-World Usage",
     ],
   },
   {
@@ -1096,6 +1116,7 @@ export const QUESTION_BANK: InterviewQuestion[] = [
   }),
   ...NEW_STAFF_QUESTIONS,
   ...FDE_QUESTIONS,
+  ...DESIGN_PATTERNS_QUESTIONS,
 ];
 
 export const QUESTION_MAP: Record<string, InterviewQuestion> =

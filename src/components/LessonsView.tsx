@@ -297,11 +297,12 @@ export function LessonsView({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-400">
-                        <span>
+                        <span className="truncate">
+                          {lesson.category ? `${lesson.category} • ` : ""}
                           {LEVEL_META[lesson.level].shortLabel} • Lesson{" "}
                           {lesson.order}
                         </span>
-                        <span className="font-mono tabular-nums">
+                        <span className="font-mono tabular-nums shrink-0">
                           {lesson.readMinutes}m
                         </span>
                       </div>
@@ -330,7 +331,8 @@ export function LessonsView({
               <span
                 className={`px-2.5 py-1 rounded-lg text-xs font-extrabold ${trackTheme.badgeBg}`}
               >
-                {trackMeta.emoji} {trackMeta.name} •{" "}
+                {trackMeta.emoji} {trackMeta.name}
+                {activeLesson.category ? ` • ${activeLesson.category}` : ""} •{" "}
                 {LEVEL_META[activeLesson.level].label} • ~
                 {activeLesson.readMinutes} min
               </span>

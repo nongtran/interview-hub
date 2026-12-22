@@ -4,6 +4,7 @@ export type TrackId =
   | "ai-agents"
   | "ai-sdlc"
   | "fde"
+  | "design-patterns"
   | "algorithms"
   | "devops"
   | "aws";
@@ -16,7 +17,12 @@ export const FLAGSHIP_TRACK_IDS: TrackId[] = [
   "fde",
 ];
 
-export const SECONDARY_TRACK_IDS: TrackId[] = ["algorithms", "devops", "aws"];
+export const SECONDARY_TRACK_IDS: TrackId[] = [
+  "design-patterns",
+  "algorithms",
+  "devops",
+  "aws",
+];
 
 export type DifficultyLevel = "basic" | "intermediate" | "advanced";
 
