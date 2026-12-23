@@ -406,43 +406,88 @@ export function AppShell() {
       {/* ================================================================= */}
       <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-10">
         {/* Desktop Sidebar Toggle Bar */}
-        <div className="hidden lg:flex items-center justify-between gap-3 mb-4">
-          <button
-            type="button"
-            onClick={toggleLeftSidebar}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer ${
-              showLeftSidebar
-                ? "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-slate-400"
-                : "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-400 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300"
-            }`}
-            aria-label={
-              showLeftSidebar
-                ? "Collapse left sidebar"
-                : "Expand left sidebar"
-            }
-            title={
-              showLeftSidebar
-                ? "Collapse left sidebar"
-                : "Expand left sidebar"
-            }
-          >
-            {showLeftSidebar ? (
-              <>
-                <PanelLeftClose className="w-4 h-4" />
-                <span>Hide Menu</span>
-              </>
-            ) : (
-              <>
-                <PanelLeftOpen className="w-4 h-4" />
-                <span>Show Menu</span>
-              </>
+        <div className="hidden lg:flex items-center justify-between gap-3 mb-5 pb-3 border-b border-slate-200/80 dark:border-slate-800">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={toggleLeftSidebar}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer shrink-0 ${
+                showLeftSidebar
+                  ? "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-slate-400"
+                  : "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-400 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300"
+              }`}
+              aria-label={
+                showLeftSidebar
+                  ? "Collapse left sidebar"
+                  : "Expand left sidebar"
+              }
+              title={
+                showLeftSidebar
+                  ? "Collapse left sidebar"
+                  : "Expand left sidebar"
+              }
+            >
+              {showLeftSidebar ? (
+                <>
+                  <PanelLeftClose className="w-4 h-4" />
+                  <span>Hide Menu</span>
+                </>
+              ) : (
+                <>
+                  <PanelLeftOpen className="w-4 h-4" />
+                  <span>Show Menu</span>
+                </>
+              )}
+            </button>
+
+            {/* Compact inline nav pills when left sidebar is hidden */}
+            {!showLeftSidebar && (
+              <nav
+                className="flex items-center gap-1 overflow-x-auto"
+                aria-label="Quick navigation"
+              >
+                {navItems.map((item) => {
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        sfx("click");
+                        if (item.id === "qa") setQaInitialSubTab("bank");
+                        setActiveTab(item.id);
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-extrabold transition-all shrink-0 cursor-pointer ${
+                        active
+                          ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-400 dark:border-emerald-700"
+                          : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent"
+                      }`}
+                    >
+                      {item.shortLabel}
+                      {item.badge !== undefined && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded-full text-white text-[10px] font-black leading-none ${
+                            item.pulse
+                              ? "bg-emerald-500 animate-pulse"
+                              : item.id === "path"
+                                ? "bg-indigo-600"
+                                : "bg-rose-500"
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
             )}
-          </button>
+          </div>
 
           <button
             type="button"
             onClick={toggleRightSidebar}
-            className={`hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer ${
+            className={`hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer shrink-0 ${
               showRightSidebar
                 ? "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-slate-400"
                 : "bg-indigo-50 dark:bg-indigo-950/60 border-indigo-400 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300"
