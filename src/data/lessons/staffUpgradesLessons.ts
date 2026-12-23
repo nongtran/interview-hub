@@ -232,7 +232,8 @@ public class IncidentTriageService {
     id: "lesson-sd-staff-tradeoffs-migrations",
     track: "system-design",
     level: "advanced",
-    order: 18,
+    category: "Staff+ Strategy",
+    order: 19,
     title: "Staff+ System Design Playbook: Ambiguity, Multi-Region & Zero-Downtime Migrations",
     subtitle:
       "Hello Interview + Software Architecture: The Hard Parts — trade-off matrices, cost math, and safe migration strategy",
@@ -337,7 +338,8 @@ public class IncidentTriageService {
     id: "lesson-sd-staff-rfc-defense",
     track: "system-design",
     level: "advanced",
-    order: 19,
+    category: "Staff+ Strategy",
+    order: 20,
     title: "Architecture RFCs, ADRs & Principal Trade-Off Defense",
     subtitle:
       "How Staff and Principal engineers align skeptical teams, navigate ambiguity, and defend hard architectural calls",

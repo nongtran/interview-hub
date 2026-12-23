@@ -618,6 +618,40 @@ Single Postgres node  : ~5k–15k RPS  |  Single Redis node    : ~100k RPS
     },
   },
   {
+    id: "cs-web-arch-reliability",
+    title: "Clean & Hexagonal Web Architecture + Reliability & Caching Formulas",
+    pillar: "system-design",
+    tierLabel: "Senior → Staff",
+    source: "Alistair Cockburn • Martin Fowler • Google SRE Workbook",
+    summary:
+      "Rapid-recall reference combining reliability math, L4/L7 load balancing, the 5 cache update strategies, and the Clean/Hexagonal Web Architecture dependency rules.",
+    formulaBlock: `Reliability Math  : MTBF = Total Uptime / Failures  |  MTTR = Total Downtime / Incidents
+Availability Nines: 99.9% = ~8.8 hrs/yr  |  99.99% = ~53 min/yr  |  99.999% = ~5.26 min/yr
+Load Balancing    : L4 (IP + TCP/UDP port, fastest) vs. L7 (URL/header/cookie routing + TLS termination)
+Cache Strategies  : Cache-Aside (default) | Write-Through (fresh) | Write-Back (fast, RAM loss risk) | Refresh-Ahead | Write-Around
+2 Core Code Rules : (1) Zero direct external I/O (DB/HTTP/Files/Clock)  (2) Zero framework/runtime container needed
+Dependency Rule   : [UI / Infra Adapters] ──▶ [Application (Use Cases / Commands)] ──▶ [Domain (Entities / VOs / Ports)]`,
+    highlights: [
+      {
+        label: "HA vs. Fault Tolerance",
+        detail: "HA uses Active-Passive failover (accepts brief seconds of downtime for lower cost); FT uses Active-Active parallel redundancy for near-zero interruption at 2–3x cost.",
+      },
+      {
+        label: "Monitoring vs. Observability",
+        detail: "Monitoring = car dashboard warning light ('what threshold broke?'); Observability = OBD diagnostic scanner under the hood ('why did this novel request fail?' via Metrics + Logs + Traces).",
+      },
+      {
+        label: "Pragmatic CQRS & Ports",
+        detail: "Never return mutable Write Entities from GET APIs—project immutable ViewModel DTOs via Read Repositories, and plug 1-to-N Adapters (JPA vs. InMemory) into Domain Ports.",
+      },
+    ],
+    commonMistake: {
+      seniorTrap: "Calling a service 'decoupled' because it wraps JDBC behind `DbConnection.insert(table, map)`—or blindly adding 6 Hexagonal layers to a trivial CRUD lookup table.",
+      principalFraming: "Own domain-level Ports (`OrderRepository.save(Order)`), enforce the inward Dependency Rule with ArchUnit on core business modules, and keep simple read views pragmatic.",
+      why: "True decoupling hides storage schemas behind business language while reserving architectural ceremony for volatile seams and high-value domains.",
+    },
+  },
+  {
     id: "cs-java-concurrency-gc",
     title: "Java 21+ Concurrency, HikariCP & GC Selection Matrix",
     pillar: "java-spring",

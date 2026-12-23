@@ -1,22 +1,23 @@
 import type { Lesson } from "../lessons";
 
 export const SYSTEM_DESIGN_LESSONS_PART_2: Lesson[] = [
-  // ===================== LESSON 8 =====================
+  // ===================== LESSON 9 =====================
   {
     id: "lesson-sd-int-resiliency-observability",
     track: "system-design",
     level: "intermediate",
-    order: 8,
-    title: "Resiliency Patterns, Saga/Outbox & Observability",
-    subtitle: "Circuit Breaker, Bulkhead, Backoff+Jitter, Load Shedding, Transactional Outbox & OpenTelemetry",
-    readMinutes: 10,
+    category: "Distributed Core",
+    order: 9,
+    title: "Fault Tolerance, HA vs FT, Reliability Metrics & Observability",
+    subtitle: "Circuit Breaker, Graceful Degradation, HA vs FT, SLA/MTBF/MTTR, Saga/Outbox & Monitoring vs Observability",
+    readMinutes: 12,
     summary:
-      "Production systems rarely die cleanly—they slow down, drop packets, and trigger retry storms. Learn how battle-tested architectures isolate faults, eliminate dual-write bugs with Transactional Outbox & Sagas, and see inside distributed calls with OpenTelemetry.",
+      "Everything that can fail eventually will—from hardware crashes and network partitions to human misconfigurations. Master fault-isolation patterns, High Availability vs. Fault Tolerance, quantitative reliability metrics (SLA, MTBF, MTTF, MTTR), Transactional Outbox/Sagas, and Monitoring vs. Observability.",
     learningObjectives: [
-      "Trace how a single slow dependency causes a cascading outage—and stop it with Timeouts, Circuit Breakers, Bulkheads, and Jittered Retries.",
-      "Explain why DB write + Kafka publish is a broken dual-write and fix it with the Transactional Outbox pattern.",
-      "Coordinate multi-service workflows with Sagas and compensating transactions instead of distributed 2PC.",
-      "Instrument the three pillars of observability: Logs, Golden-Signal Metrics, and Distributed Traces.",
+      "Prevent cascading outages using Timeouts, Jittered Retries, Circuit Breakers, Bulkheads, and Graceful Degradation.",
+      "Distinguish High Availability (HA) from Fault Tolerance (FT) and calculate SLA uptime, MTBF, MTTF, and MTTR.",
+      "Eliminate dual-write bugs with the Transactional Outbox pattern and coordinate multi-service flows via Sagas.",
+      "Contrast Monitoring ('what happened?') vs. Observability ('why?') across Logs, Metrics, and Distributed Traces.",
     ],
     intuition: {
       title: "Why Ships Have Watertight Bulkheads & Homes Have Circuit Breakers",
@@ -33,14 +34,29 @@ export const SYSTEM_DESIGN_LESSONS_PART_2: Lesson[] = [
         heading: "1. Stopping Cascading Failures (Step-by-Step)",
         body: "Imagine your Recommendation Service normally replies in 20ms, but a bad deploy makes it hang for 15 seconds. Without guardrails, every API thread on your Checkout Gateway blocks waiting on recommendations until the entire site crashes. Here is how resiliency patterns stop the domino effect:",
         steps: [
-          "Strict Timeouts: Cap downstream calls (e.g., 300ms) so threads never hang indefinitely.",
-          "Exponential Backoff + Jitter: On transient 503s, wait `random(0, min(cap, base * 2^attempt))`—jitter spreads retries so 10,000 clients don't hammer the server at the exact same millisecond.",
-          "Circuit Breaker: After error rate exceeds e.g. 50% over 20 requests, trip OPEN and fail fast (<1ms) with a fallback (popular items) for 30s, then send a few HALF-OPEN probe requests to test recovery.",
-          "Bulkhead & Load Shedding: Give Recommendations its own bounded thread/connection pool (Bulkhead) and shed non-critical traffic under extreme overload so Checkout stays 100% healthy.",
+          "Eliminate SPOFs & Run Active Health Checks: Replicate services across multiple AZs behind load balancers that ping health endpoints (e.g., 3 missed probes every 5s → evict node & trigger automatic failover).",
+          "Strict Timeouts + Exponential Backoff with Jitter: Cap downstream calls (e.g., 300ms) and wait `random(0, min(cap, base * 2^attempt))` so 10,000 retrying clients don't synchronize into a thundering herd.",
+          "Circuit Breaker & Graceful Degradation: When error rate exceeds 50%, trip OPEN to fail fast (<1ms) and degrade non-essential features—disable live comments while keeping the news feed up, or drop HD video to 480p instead of crashing.",
+          "Bulkhead & Load Shedding: Isolate thread/connection pools per dependency and shed low-priority traffic under extreme overload (5 common failure sources: hardware crashes, software bugs/leaks, network partitions, traffic spikes, and human config errors).",
         ],
       },
       {
-        heading: "2. Fixing the Dual-Write Bug: Transactional Outbox & Sagas",
+        heading: "2. High Availability (HA) vs. Fault Tolerance (FT) & Reliability Math",
+        body: "HA and FT are NOT identical. Picture aviation: a dual-engine commercial airliner is **Fault Tolerant** (if one engine fails, the second keeps it flying seamlessly with zero interruption), whereas a single-engine helicopter has no engine fault tolerance. In software, **HA** minimizes downtime via fast Active-Passive failover (accepting brief seconds of interruption for lower cost), while **FT** runs Active-Active mirrored hardware/data for near-zero interruption at 2–3x cost and complexity.",
+        table: {
+          caption: "HA vs. Fault Tolerance & Quantitative Reliability Metrics",
+          headers: ["Concept / Metric", "Definition / Formula", "Worked Example & Interview Takeaway"],
+          rows: [
+            ["High Availability (HA)", "Active-Passive redundancy + automated failover; brief seconds/minutes downtime OK", "99.9% = ~8.8 hrs/yr downtime; 99.99% = ~53 min/yr. Cost-effective default for most web apps"],
+            ["Fault Tolerance (FT)", "Active-Active parallel execution; zero user-visible interruption on component loss", "Air traffic control, core banking/payment switches; avoid over-engineering FT where HA suffices"],
+            ["SLA (Service Level Agreement)", "Contractual uptime & response commitment between provider and customer", "Cloud storage SLA (e.g., AWS S3 99.99%) sets an upper ceiling on dependent systems"],
+            ["MTBF / MTTF", "`MTBF = Total Uptime / Failures` (repairable); `MTTF` = time until non-repairable hardware dies", "168h week with 3 outages totaling 3h downtime → `165 / 3 = 55h MTBF` (higher is better)"],
+            ["MTTR", "`MTTR = Total Downtime / Number of Incidents` (recovery/repair speed)", "4 outages totaling 2h downtime → `MTTR = 30 min` (lower is better via auto-failover & runbooks)"],
+          ],
+        },
+      },
+      {
+        heading: "3. Fixing the Dual-Write Bug: Transactional Outbox & Sagas",
         body: "Writing to PostgreSQL and then calling `kafka.send()` looks harmless—until your pod crashes between line 1 and line 2. Now the order exists in SQL, but no Kafka event was emitted, so the user never gets their ticket email.\n\nThe **Transactional Outbox** pattern fixes this cleanly: insert both the `orders` row and an `outbox_events` row inside the SAME local ACID transaction. A CDC connector (Debezium reading PostgreSQL's WAL) or relay worker streams outbox rows to Kafka reliably. For multi-service workflows (Reserve Seat → Charge Card → Issue Ticket), use a **Saga**: if Charge Card fails, run a compensating event (`ReleaseSeatHold`).",
         code: {
           language: "architecture",
@@ -48,24 +64,24 @@ export const SYSTEM_DESIGN_LESSONS_PART_2: Lesson[] = [
         },
       },
       {
-        heading: "3. The Three Pillars of Observability",
-        body: "Scaling without observability is flying blind. Always mention what you will measure and alert on in Phase 4 of a system design interview:",
+        heading: "4. Monitoring vs. Observability & The Three Pillars",
+        body: "**Monitoring** tracks predefined thresholds for *known unknowns*—answering **'What is happening right now?'** (like the check-engine warning light on your car dashboard). **Observability** lets you inspect internal system state from its emitted outputs to answer **'WHY is this novel failure happening?'** (like popping the hood and plugging in an OBD diagnostic scanner). Monitoring is a subset of Observability; combine open-source stacks (`Prometheus + Grafana`, `ELK`, `Jaeger/Zipkin`, `OpenTelemetry`) or all-in-one SaaS platforms (`Datadog`, `New Relic`, `Honeycomb`, `PagerDuty`) with actionable alerts (e.g., HTTP 5xx > 1% or p99 spike):",
         table: {
-          caption: "Logs vs Metrics vs Distributed Traces",
-          headers: ["Pillar", "What It Answers", "Examples / Tooling"],
+          caption: "Monitoring vs. Observability Across the Three Pillars",
+          headers: ["Pillar", "What It Answers", "Examples & Open-Source / SaaS Tooling"],
           rows: [
-            ["Metrics (Golden Signals)", "Is the system healthy RIGHT NOW?", "p99 Latency, RPS Traffic, 5xx Error Rate, CPU/Queue Saturation (Prometheus / Datadog)"],
-            ["Distributed Traces", "WHERE did this slow 3.2s request spend its time across 8 services?", "W3C `traceparent` ID across spans (OpenTelemetry / Jaeger / Tempo)"],
-            ["Structured Logs", "WHY did this specific order ID fail?", "JSON logs with `trace_id`, `order_id`, error stack (ELK / Loki)"],
+            ["Metrics (Monitoring / Golden Signals)", "WHAT is broken right now? (alerts on thresholds: 5xx > 1%, CPU > 80%)", "Time-series p99 Latency, RPS, Errors, Saturation (`Prometheus + Grafana`, `Datadog`, `PagerDuty`)"],
+            ["Distributed Traces (Observability)", "WHERE did this slow 3.2s request stall across Services A → B → C?", "Unique `trace_id` & per-service spans (`OpenTelemetry`, `Jaeger`, `Zipkin`, `Honeycomb`)"],
+            ["Structured Logs (Observability)", "WHY did this exact order/request fail?", "Centralized JSON logs with stack trace & `trace_id` (`ELK Stack`: Elasticsearch/Logstash/Kibana, `Loki`)"],
           ],
         },
       },
     ],
     glossary: [
-      { term: "Retry Storm", definition: "When thousands of clients retry a struggling service simultaneously, preventing it from ever recovering." },
-      { term: "Dual-Write Bug", definition: "Updating two separate systems (e.g., DB + Kafka) without an atomic bridge, risking permanent inconsistency on crash." },
-      { term: "Saga Pattern", definition: "A sequence of local microservice transactions where failures trigger explicit compensating rollback actions." },
-      { term: "Load Shedding", definition: "Intentionally rejecting low-priority requests under extreme overload so critical workflows survive." },
+      { term: "HA vs. Fault Tolerance", definition: "HA recovers fast with tiny downtime (Active-Passive); FT masks component failure completely with zero downtime (Active-Active)." },
+      { term: "MTBF & MTTR", definition: "Mean Time Between Failures (higher = more stable) and Mean Time To Recovery (lower = faster incident bounce-back)." },
+      { term: "Monitoring vs. Observability", definition: "Monitoring alerts on known thresholds ('what'); Observability explains unknown root causes ('why') via logs, metrics & traces." },
+      { term: "Dual-Write Bug & Saga", definition: "Updating DB + Kafka non-atomically causes drift (fix via Outbox); Sagas coordinate multi-service flows with compensating rollbacks." },
     ],
     interviewScript:
       "\"To prevent cascading failures, every downstream call gets strict timeouts, exponential backoff with jitter, a Circuit Breaker with a graceful fallback, and isolated Bulkhead pools. To avoid dual-write bugs between Postgres and Kafka, I'll use the Transactional Outbox pattern with Debezium CDC, coordinate checkout via a Saga, and monitor the four Golden Signals plus OpenTelemetry traces.\"",
@@ -100,6 +116,19 @@ export const SYSTEM_DESIGN_LESSONS_PART_2: Lesson[] = [
         explanation:
           "Without jitter, clients that failed together also retry together at 1s, 2s, 4s—creating synchronized thundering-herd spikes.",
       },
+      {
+        question:
+          "Over a 30-day month, a service suffers 4 incidents totaling 2 hours of downtime. What is its MTTR, and how does Observability complement Monitoring during those incidents?",
+        options: [
+          "MTTR = 8 hours; Observability replaces Metrics completely",
+          "MTTR = 30 minutes (`2h / 4`); Monitoring alerts that 5xx spiked ('what'), while Observability uses traces and structured logs to pinpoint the exact failing downstream span ('why')",
+          "MTTR = 7.5 days; Monitoring only inspects stack traces",
+          "MTTR = 4 minutes; Observability disables circuit breakers",
+        ],
+        correctIndex: 1,
+        explanation:
+          "MTTR = Total Downtime / Incident Count = 120 min / 4 = 30 min. Monitoring detects threshold breaches early, while Observability slashes MTTR by exposing root cause across distributed spans and logs.",
+      },
     ],
     linkedQuestionId: "sd-int-notifications",
     references: [
@@ -108,12 +137,13 @@ export const SYSTEM_DESIGN_LESSONS_PART_2: Lesson[] = [
     ],
   },
 
-  // ===================== LESSON 9 =====================
+  // ===================== LESSON 10 =====================
   {
     id: "lesson-sd-int-feeds-chat-geo",
     track: "system-design",
     level: "intermediate",
-    order: 9,
+    category: "Distributed Core",
+    order: 10,
     title: "Social Feeds, Real-Time Chat & Geospatial Search",
     subtitle: "Hybrid fan-out (celebrity problem), WebSocket chat presence, Quadtree/Geohash/H3 & Trie/Inverted Index",
     readMinutes: 10,
@@ -226,12 +256,13 @@ export const SYSTEM_DESIGN_LESSONS_PART_2: Lesson[] = [
     ],
   },
 
-  // ===================== LESSON 10 =====================
+  // ===================== LESSON 11 =====================
   {
     id: "lesson-sd-adv-consistency-cache",
     track: "system-design",
     level: "advanced",
-    order: 10,
+    category: "Scale & AI/ML",
+    order: 11,
     title: "Financial Consistency, Double-Entry Ledgers & Cache Stampedes",
     subtitle: "Idempotency state machines, sub-ledger sharding, singleflight caching & CDC invalidation",
     readMinutes: 10,
@@ -328,12 +359,13 @@ export const SYSTEM_DESIGN_LESSONS_PART_2: Lesson[] = [
     ],
   },
 
-  // ===================== LESSON 11 =====================
+  // ===================== LESSON 12 =====================
   {
     id: "lesson-sd-adv-cloud-infra-events",
     track: "system-design",
     level: "advanced",
-    order: 11,
+    category: "Scale & AI/ML",
+    order: 12,
     title: "Containers, Kubernetes, Autoscaling, Service Discovery & Edge Compute",
     subtitle: "Docker/K8s orchestration, autoscaling signals, serverless vs edge functions & full pre-sale blueprint",
     readMinutes: 10,
@@ -426,12 +458,13 @@ export const SYSTEM_DESIGN_LESSONS_PART_2: Lesson[] = [
     ],
   },
 
-  // ===================== LESSON 12 =====================
+  // ===================== LESSON 13 =====================
   {
     id: "lesson-sd-adv-storage-media-engines",
     track: "system-design",
     level: "advanced",
-    order: 12,
+    category: "Scale & AI/ML",
+    order: 13,
     title: "Storage Engines (LSM vs B-Tree), Video Streaming & Web Crawlers",
     subtitle: "WAL/MemTable/SSTable, quorum math (W+R>N), DAG video transcoding (HLS/DASH) & polite URL frontiers",
     readMinutes: 10,
@@ -536,12 +569,13 @@ export const SYSTEM_DESIGN_LESSONS_PART_2: Lesson[] = [
     ],
   },
 
-  // ===================== LESSON 13 =====================
+  // ===================== LESSON 14 =====================
   {
     id: "lesson-sd-adv-ml-systems",
     track: "system-design",
     level: "advanced",
-    order: 13,
+    category: "Scale & AI/ML",
+    order: 14,
     title: "Production ML Systems Design (Feature Stores to Drift)",
     subtitle: "Framing ML problems, Retrieval -> Ranking funnels, Feature Store parity, Shadow/Canary & Drift",
     readMinutes: 10,
@@ -645,12 +679,13 @@ export const SYSTEM_DESIGN_LESSONS_PART_2: Lesson[] = [
     ],
   },
 
-  // ===================== LESSON 14 =====================
+  // ===================== LESSON 15 =====================
   {
     id: "lesson-sd-adv-llm-rag-systems",
     track: "system-design",
     level: "advanced",
-    order: 14,
+    category: "Scale & AI/ML",
+    order: 15,
     title: "LLM Serving & Enterprise RAG Systems at Scale",
     subtitle: "Hybrid BM25 + Vector search, ACL pre-filtering, semantic caching, vLLM batching & evals",
     readMinutes: 10,

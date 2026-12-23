@@ -6,17 +6,18 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
     id: "lesson-sd-basic-scaling",
     track: "system-design",
     level: "basic",
+    category: "Foundations",
     order: 1,
-    title: "System Design Framework: Back-of-the-Envelope Math & Read Scaling",
-    subtitle: "Structured 4-step interview flow, QPS & storage math, Latency Numbers, Base62 keys & read caching",
-    readMinutes: 8,
+    title: "System Design Framework: Core Properties, Math & 7 Building Blocks",
+    subtitle: "Structured 4-step interview flow, Latency vs Throughput, Availability vs Reliability, Capacity Math & Core Components",
+    readMinutes: 10,
     summary:
-      "A system design interview is not a quiz with one secret diagram—it is a structured engineering conversation. Learn the 4-step cadence, how to estimate traffic and storage in under 3 minutes, and how read-heavy systems scale to billions of requests.",
+      "A system design interview is not a quiz with one secret diagram—it is a structured engineering conversation. Master the 4-step cadence, fundamental system properties (Latency, Throughput, Scalability, Availability vs. Reliability), the 7 core building blocks, and rapid back-of-the-envelope capacity math.",
     learningObjectives: [
-      "Run a structured 4-step system design interview without jumping straight into boxes.",
-      "Convert daily active users and requests/day into average QPS, peak QPS, and 5-year storage.",
-      "Use Latency Numbers and Availability Nines to justify caching, CDNs, and failover.",
-      "Explain Base62 short-key generation and the HTTP 301 vs 302 analytics trade-off.",
+      "Run a structured 4-step system design interview without falling into the perfectionism or premature-diagramming trap.",
+      "Distinguish Latency vs. Throughput, Vertical vs. Horizontal Scaling, and Availability vs. Reliability.",
+      "Map any high-level architecture onto the 7 fundamental components (Web Server, App Server, DB, LB, Cache, CDN, Message Queue).",
+      "Convert DAU and read/write ratios into peak QPS, 5-year storage, Base62 keys, and HTTP 301 vs. 302 trade-offs.",
     ],
     intuition: {
       title: "Think of System Design Like Building a Restaurant Chain",
@@ -38,9 +39,30 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
           "Phase 3 — Deep-Dive Critical Bottlenecks (15 min): Zoom into the 2–3 hardest problems (e.g., collision-free IDs, hot keys, sharding, cache invalidation, or fan-out).",
           "Phase 4 — Failure Modes, Scaling & Observability (5 min): Identify single points of failure (SPOFs), explain failover/retries, and name the metrics you would alert on.",
         ],
+        callout: {
+          type: "tip",
+          title: "What Interviewers Actually Evaluate (Avoid the Perfectionism Trap)",
+          body: "There is no single 'correct' whiteboard diagram. Panels grade 5 signals: (1) foundational building blocks, (2) structured problem decomposition, (3) scale & fault-tolerance thinking ('what breaks at 100x?'), (4) explicit trade-off reasoning (latency vs. cost, SQL vs. NoSQL), and (5) thinking out loud collaboratively instead of going silent hunting for a 100% perfect design.",
+        },
       },
       {
-        heading: "2. Back-of-the-Envelope Math (Worked Example)",
+        heading: "2. Core System Properties & The 7 Fundamental Building Blocks",
+        body: "Think of a highway toll booth: Latency is how long ONE car takes to pass through, while Throughput is how many cars pass per minute. A system can have low latency yet low throughput (1 fast lane), or high throughput with degrading latency when overloaded. Similarly, Availability (uptime %) is NOT identical to Reliability: a reliable system preserves data integrity and recovers cleanly without corrupting transactions—high reliability implies high availability, but an always-online system that silently drops orders is available yet unreliable.",
+        table: {
+          caption: "Core Properties & The 7 Core High-Level Architecture Components",
+          headers: ["Concept / Component", "Role & Mental Model", "Key Engineering Trade-Off"],
+          rows: [
+            ["Latency vs. Throughput", "Time per single request (ms) vs. requests processed/sec (RPS)", "Optimize both: caching cuts latency; horizontal scaling lifts throughput"],
+            ["Vertical vs. Horizontal Scaling", "Upgrade 1 machine (CPU/RAM) vs. add parallel nodes behind a LB", "Vertical hits hardware ceilings & SPOF; Horizontal requires statelessness & LB"],
+            ["Availability vs. Reliability", "Readiness to serve (99.99% uptime) vs. sustained data correctness", "Reliability = High Availability + zero silent data loss (replication, backups, no SPOF)"],
+            ["Web Server vs. App Server", "Web Server (NGINX): front-desk static files & HTTP entry; App Server (Spring Boot): kitchen executing business logic", "Separating them lets static serving, TLS, and business compute scale independently"],
+            ["Database, Cache & CDN", "DB: durable state; Cache (Redis): hot RAM reads; CDN: geo-distributed edge static files", "Every cache layer slashes latency & DB load at the cost of invalidation complexity"],
+            ["Load Balancer & Message Queue", "LB: distributes synchronous traffic & removes dead nodes; MQ (Kafka/RabbitMQ): decouples slow async work", "Sync LB scales user-facing paths; async queues absorb spikes & isolate background jobs"],
+          ],
+        },
+      },
+      {
+        heading: "3. Back-of-the-Envelope Math (Worked Example)",
         body: "Interviewers do not expect calculator precision—they want clean order-of-magnitude math using easy round numbers (1 day ≈ 86,400 sec ≈ 10^5 sec; 1 year ≈ 365 days ≈ 400 days).\n\nLet's estimate a URL shortener receiving 100M new URLs/month and 10B redirects/month (a 100:1 read-to-write ratio):",
         callout: {
           type: "example",
@@ -61,7 +83,7 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
         },
       },
       {
-        heading: "3. Collision-Free Short Keys (Base62) & 301 vs 302 Redirects",
+        heading: "4. Collision-Free Short Keys (Base62) & 301 vs 302 Redirects",
         body: "A naive shortener hashes the long URL with MD5 and takes the first 7 characters—but hashes collide, forcing extra DB lookups and retry loops under load.\n\nInstead, use a distributed ID generator (Snowflake or a Range Allocator backed by ZooKeeper/etcd where each app server claims blocks of 10,000 numeric IDs) and encode the integer in Base62 (0-9, a-z, A-Z). Seven Base62 characters represent 62^7 ≈ 3.5 trillion unique URLs with zero collisions.",
         table: {
           caption: "HTTP 301 vs 302 Trade-Off for URL Shorteners",
@@ -82,6 +104,7 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
       { term: "Base62 Encoding", definition: "Representing integers using 62 URL-safe characters (0-9, a-z, A-Z) for compact IDs." },
       { term: "Read/Write Ratio", definition: "How many reads occur per write; drives whether you optimize for caching or write partitioning." },
       { term: "SPOF", definition: "Single Point of Failure—any component whose crash brings down the entire system." },
+      { term: "Availability vs. Reliability", definition: "Availability measures % uptime; Reliability includes availability plus sustained correctness and zero data loss." },
     ],
     interviewScript:
       "\"Before drawing components, let me clarify scale and latency targets: with 100M writes/month and 100:1 reads, we're looking at ~40 writes/sec and ~4k reads/sec (peaking ~12k RPS), and ~3 TB over 5 years. I'll keep the hot redirect path sub-50ms using Redis cache-aside, generate collision-free Base62 keys via pre-allocated ID ranges, and push click telemetry asynchronously to Kafka so analytics never slow down redirects.\"",
@@ -116,6 +139,19 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
         explanation:
           "100,000,000 / 86,400 seconds ≈ 1,157 QPS (and you typically multiply by 3x–5x for peak traffic planning).",
       },
+      {
+        question:
+          "How does Reliability differ from High Availability in system design?",
+        options: [
+          "They are exact synonyms for server uptime percentage",
+          "High Availability means the system stays reachable (low downtime), whereas Reliability also guarantees data integrity, correctness, and zero silent data loss over time",
+          "Reliability only applies to frontend CSS rendering",
+          "High Availability forbids using database replication",
+        ],
+        correctIndex: 1,
+        explanation:
+          "A banking service that stays online 99.99% of the time but silently drops 1% of transactions is highly available yet unreliable; true reliability combines uptime with data integrity.",
+      },
     ],
     linkedQuestionId: "sd-int-url-shortener",
     references: [
@@ -129,6 +165,7 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
     id: "lesson-sd-basic-networking-apis",
     track: "system-design",
     level: "basic",
+    category: "Foundations",
     order: 2,
     title: "Networking, Proxies, APIs & Real-Time Updates (Ticket Drop Case Study)",
     subtitle: "DNS, TCP vs UDP/QUIC, HTTPS/TLS, Reverse Proxies, WAF/DDoS, REST, GraphQL, gRPC & WebSockets/SSE",
@@ -173,15 +210,20 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
       },
       {
         heading: "2. Choosing the Right API Style: REST vs GraphQL vs gRPC",
-        body: "Modern systems rarely use just one API style. Public clients typically talk REST or GraphQL to an API Gateway, while internal microservices communicate over gRPC for binary speed and strict schemas.",
+        body: "HTTP is inherently stateless—every request carries its own auth/context (via headers or cookies), making horizontal scaling straightforward. RESTful APIs build on this around noun resources (`/tasks`, `/tasks/123`) and consistent HTTP verbs (`GET` read, `POST` create, `PUT` full replace, `PATCH` partial update, `DELETE` returning `204 No Content`). Modern systems pair public REST or GraphQL gateways with internal gRPC microservices.",
         table: {
           caption: "REST vs GraphQL vs gRPC Comparison",
           headers: ["Style", "Payload & Transport", "Strengths", "Watch Out For"],
           rows: [
-            ["REST", "JSON over HTTP", "Stateless, HTTP caching, universal tooling (GET /concerts, POST /orders)", "Over-fetching or multiple round-trips for complex screens"],
+            ["REST", "JSON over HTTP", "Stateless, HTTP caching, loose coupling, universal tooling (`GET /concerts`, `POST /orders`)", "Over-fetching, verbose text payloads, repeated auth headers per call"],
             ["GraphQL", "JSON over HTTP (single endpoint)", "Client requests exact fields needed in 1 call", "N+1 database queries (fix with DataLoader batching) & harder HTTP caching"],
-            ["gRPC", "Binary Protocol Buffers over HTTP/2", "5–10x smaller payloads, strong contracts, bidirectional streaming", "Not natively human-readable; limited direct browser support"],
+            ["gRPC (RPC)", "Binary Protocol Buffers over HTTP/2", "5–10x smaller payloads, strong `.proto` contracts, local-function ergonomics, bidirectional streaming", "Tighter client/server contract coupling; requires `gRPC-Web` gateway for browsers"],
           ],
+        },
+        callout: {
+          type: "tip",
+          title: "Hybrid Pattern: REST/GraphQL at the Edge, gRPC Inside",
+          body: "Public APIs benefit from REST's universal interoperability (cURL, browsers, partner SDKs) and loose coupling, while internal service-to-service hops (e.g., Order → Inventory in Go/Java) gain millisecond latency and strict typing with gRPC + Protobuf.",
         },
         code: {
           language: "architecture",
@@ -262,17 +304,18 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
     id: "lesson-sd-basic-storage-performance",
     track: "system-design",
     level: "basic",
+    category: "Foundations",
     order: 3,
-    title: "Data Storage, Indexing, Caching, Pagination & Object Storage",
-    subtitle: "SQL (ACID) vs NoSQL, Normalization, B-Trees, Offset vs Cursor Pagination, Redis Cache-Aside, CDNs & S3",
+    title: "Data Storage, Polyglot Selection, Indexing & Cursor Pagination",
+    subtitle: "OLTP vs OLAP, SQL vs 5 NoSQL/Object Store models, Composite B-Tree Indexes, Cursor Pagination & S3 Presigned URLs",
     readMinutes: 10,
     summary:
-      "Choosing the right storage engine and access pattern is half of system design. Learn when to pick SQL vs NoSQL, how B-Tree indexes and cursor pagination keep queries fast at 100M rows, and how Redis, CDNs, and S3 presigned URLs protect your database.",
+      "Choosing the right storage engine and access pattern is half of system design. Master OLTP vs. OLAP workloads, Polyglot Persistence across 5 data store models, practical B-Tree & composite indexing rules, O(log n) cursor pagination, and direct-to-S3 presigned URLs.",
     learningObjectives: [
-      "Decide between SQL (ACID) and NoSQL based on consistency, schema, and access patterns.",
-      "Explain Normalization vs Denormalization trade-offs with a concrete order schema.",
-      "Replace slow OFFSET pagination with O(log n) Cursor (keyset) pagination backed by a B-Tree index.",
-      "Trace Cache-Aside with Redis, CDN static caching, and direct-to-S3 Presigned URLs.",
+      "Select the right data store across OLTP vs. OLAP workloads and 5 storage models (SQL, KV, Document, Graph, Object Storage).",
+      "Apply practical indexing rules: B-Tree vs. Hash, composite index leftmost-prefix order, cardinality, and write overhead.",
+      "Replace slow OFFSET pagination with O(log n) Cursor (keyset) pagination backed by a composite B-Tree index.",
+      "Offload heavy binaries with S3 Presigned URLs and justify technology choices by scale, cost, and team expertise.",
     ],
     intuition: {
       title: "Think of Storage Like a Library",
@@ -286,22 +329,29 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
     ],
     sections: [
       {
-        heading: "1. SQL (ACID) vs NoSQL & Normalization Trade-Offs",
-        body: "Do not choose NoSQL just because a system is 'big'—PostgreSQL and MySQL power massive transactional workloads. Pick SQL whenever multiple rows must change atomically (ACID: Atomicity, Consistency, Isolation, Durability), such as marking a seat RESERVED and inserting an order row.\n\nNormalize transactional tables (e.g., separate users, concerts, orders) so updating a venue name happens in one place. Denormalize (e.g., copying concert_title onto the order_receipt) only when avoiding a JOIN measurably improves read latency or preserves historical snapshots.",
+        heading: "1. Workload Fit (OLTP vs OLAP) & Polyglot Persistence",
+        body: "Never pick a database by hype—start from workload shape (OLTP: thousands of fast small read/write transactions vs. OLAP: batch columnar aggregations & reporting, or HTAP hybrids), data model, consistency needs, budget, and team familiarity. Production architectures routinely practice **Polyglot Persistence**—for example, PostgreSQL for ACID orders & balances, MongoDB for flexible activity logs, Redis for sessions, and S3 for media.",
         table: {
-          caption: "SQL vs NoSQL Decision Matrix",
-          headers: ["Dimension", "SQL (PostgreSQL / MySQL)", "NoSQL (DynamoDB / MongoDB / Cassandra)"],
+          caption: "5 Storage Models & Polyglot Selection Matrix",
+          headers: ["Data Store Type", "Examples", "Ideal Data & Access Pattern", "Trade-Off / Watch-Out"],
           rows: [
-            ["Data Model", "Structured tables & foreign keys", "Key-Value, Document, Wide-Column, or Graph"],
-            ["Transactions", "Full multi-row ACID guarantees", "Typically single-item or limited transactions (BASE)"],
-            ["Scaling Pattern", "Vertical + Read Replicas + Sharding", "Built-in horizontal partitioning across nodes"],
-            ["Best Fit", "Orders, seat inventory, payments, ledgers", "Activity logs, chat history, catalogs, session stores"],
+            ["Relational (SQL / OLTP)", "PostgreSQL, MySQL", "Strict schema, multi-table JOINs, ACID transactions (orders, wallets, seats)", "Harder horizontal write scaling; schema migrations need care"],
+            ["Key-Value Store", "Redis, DynamoDB", "Sub-ms lookup by exact key (sessions, feature flags, carts, rate limits)", "No ad-hoc JOINs or complex secondary filtering"],
+            ["Document DB", "MongoDB, Couchbase", "Nested flexible JSON structures (catalogs, CMS, user profiles, activity logs)", "Eventual consistency defaults; avoid deep cross-collection JOINs"],
+            ["Graph / Columnar OLAP", "Neo4j (Graph); ClickHouse/BigQuery (OLAP)", "Social friend-of-friend hops (Graph); billion-row analytics rollups (OLAP)", "Not designed for high-concurrency OLTP row updates"],
+            ["Object Storage", "AWS S3, GCS", "Immutable large files: images, videos, ticket PDFs, backups (metadata in DB)", "High durability & cheap GB cost; no row-level updates"],
           ],
         },
       },
       {
-        heading: "2. B-Tree Indexes & Offset vs Cursor Pagination",
-        body: "Without an index, a SQL query scans every row on disk (O(n)). A B-Tree index keeps keys sorted in a shallow balanced tree (3–4 levels deep even for 100M rows), letting the database find rows in O(log n) disk reads—at the cost of slightly slower writes because indexes must also be updated.\n\nA common performance killer is OFFSET pagination: `LIMIT 20 OFFSET 100000` still forces the database to read and discard 100,000 rows, and newly inserted rows cause items to repeat or disappear across pages. Cursor (keyset) pagination solves both by seeking directly to the last seen indexed key.",
+        heading: "2. Indexing Rules (B-Tree, Hash, Composite Prefix) & Cursor Pagination",
+        body: "An index works like a book's table of contents: instead of scanning every row (`O(n)`), a **B-Tree** index keeps sorted pointers in a shallow 3–4 level tree for `O(log n)` lookups, range scans (`>`, `<`, `BETWEEN`), `LIKE 'abc%'`, and `ORDER BY` (whereas **Hash indexes** only speed up exact `=` / `!=` matches).\n\nHowever, indexes are not free—every `INSERT`/`UPDATE`/`DELETE` must update every index on the table. Follow these production indexing rules, and pair them with **Cursor (keyset) pagination** to eliminate slow `OFFSET 100000` scans:",
+        steps: [
+          "Index high-selectivity columns used in `WHERE`, `JOIN`, and `ORDER BY` on medium-to-large tables (>100k rows); skip tiny tables where a sequential scan is faster.",
+          "Avoid indexing low-cardinality columns (`gender`, booleans, mostly-NULL flags)—the DB still scans huge chunks of rows while paying write overhead.",
+          "Respect Composite Index leftmost-prefix order: `INDEX(category, price)` speeds up queries filtering by `category` OR `(category + price)`, NOT queries filtering by `price` alone.",
+          "Do not duplicate indexes on `PRIMARY KEY`, `UNIQUE`, or indexed foreign-key columns, prune unused legacy indexes, and offload long-text search (`description`) to Elasticsearch instead of SQL B-Trees.",
+        ],
         code: {
           language: "sql",
           snippet: `-- Slow at deep pages: scans and discards 100,000 rows\nSELECT id, title, starts_at FROM concerts ORDER BY starts_at, id LIMIT 20 OFFSET 100000;\n\n-- Fast O(log n) cursor (keyset) pagination using composite B-tree index\nCREATE INDEX idx_concerts_starts_id ON concerts (starts_at, id);\nSELECT id, title, starts_at FROM concerts\nWHERE (starts_at, id) > ('2026-07-15T19:00:00Z', 48210)\nORDER BY starts_at, id\nLIMIT 20;`,
@@ -328,6 +378,7 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
       { term: "B-Tree Index", definition: "A balanced sorted tree structure that turns O(n) full table scans into O(log n) lookups and range scans." },
       { term: "Cache-Aside", definition: "Lazy caching pattern where the app checks cache first, loads from DB on miss, then populates cache." },
       { term: "Presigned URL", definition: "A time-limited cryptographic URL granting a client direct upload/download access to a private S3 object." },
+      { term: "Polyglot Persistence", definition: "Using different specialized data stores per service/data shape (SQL + Redis + S3 + Elasticsearch) instead of forcing one DB for everything." },
     ],
     interviewScript:
       "\"I'll store orders and seat reservations in PostgreSQL for strict ACID guarantees, paginate concert listings with cursor pagination over a composite B-tree index to avoid OFFSET scans, offload hot concert reads to Redis cache-aside with jittered TTLs, serve static assets via CDN, and issue short-lived S3 presigned URLs for ticket PDFs so large binaries never pass through our app servers.\"",
@@ -363,6 +414,19 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
         explanation:
           "Direct-to-S3 presigned URLs keep API pods lightweight and stateless while enforcing time-limited, scoped permissions.",
       },
+      {
+        question:
+          "You create a composite B-Tree index on `products(category, price)`. Which query will NOT effectively use this index?",
+        options: [
+          "`WHERE category = 'Electronics'`",
+          "`WHERE category = 'Electronics' AND price < 500`",
+          "`WHERE category = 'Electronics' ORDER BY price ASC`",
+          "`WHERE price < 500` (without filtering on `category`)",
+        ],
+        correctIndex: 3,
+        explanation:
+          "B-Tree composite indexes sort strictly by leftmost column first (`category`, then `price`). Filtering only on `price` skips the leftmost prefix and typically degrades to a full scan.",
+      },
     ],
     linkedQuestionId: "sd-int-url-shortener",
     references: [
@@ -371,22 +435,164 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
     ],
   },
 
-  // ===================== LESSON 4 =====================
+  // ===================== LESSON 4 [NEW] =====================
+  {
+    id: "lesson-sd-basic-lb-caching",
+    track: "system-design",
+    level: "basic",
+    category: "Foundations",
+    order: 4,
+    title: "Load Balancing (L4 vs L7) & Multi-Layer Caching Strategies",
+    subtitle: "LB routing algorithms, Transport vs Application layer balancing, 5 cache tiers & 5 cache update strategies",
+    readMinutes: 10,
+    summary:
+      "Horizontal scaling and sub-50ms latency rest on two workhorses: Load Balancers that distribute traffic across healthy servers, and Multi-Layer Caches that keep hot data close to users without serving stale state.",
+    learningObjectives: [
+      "Compare Load Balancer algorithms (Round Robin, Weighted RR, Least Connections, IP Hash, Least Response Time, Geo).",
+      "Choose cleanly between Layer 4 (Transport TCP/UDP) and Layer 7 (Application HTTP/HTTPS) Load Balancers.",
+      "Map all 5 cache placement layers from browser to database buffer pool.",
+      "Compare the 5 cache update strategies (Cache-Aside, Write-Through, Write-Back, Refresh-Ahead, Write-Around) and their consistency vs. write-latency trade-offs.",
+    ],
+    intuition: {
+      title: "A Bank Lobby Greeter + Desk Photocopies of Your File Cabinet",
+      body: "A Load Balancer is the bank lobby coordinator directing arriving customers to whichever teller window is free—if Teller #2 steps away (server crash), nobody gets stuck waiting in a dead line. Caching is keeping photocopies of frequently referenced contracts right on your desk instead of walking to the basement filing room every time—fast to grab, as long as you remember to replace your desk copy when the original changes!",
+    },
+    keyTakeaways: [
+      "Load Balancers deliver 4 core wins: even load distribution, horizontal elasticity (add/remove nodes with zero downtime), high availability via health checks, and simplified single-endpoint architecture (+ optional SSL termination/WAF).",
+      "Layer 4 LBs route raw TCP/UDP packets by IP/port at maximum speed; Layer 7 LBs inspect HTTP URLs, headers, and cookies for smart content-based routing (`/video/720p` vs `/video/1080p`) and SSL termination.",
+      "Stack caching across 5 tiers—Client/Browser, CDN Edge, Reverse Proxy (NGINX/Varnish), Application/Distributed (Redis/Memcached), and Database Buffer Pool—matching each tier to data volatility.",
+      "Cache-Aside is the pragmatic default for read-heavy apps; Write-Through guarantees fresh cache on write; Write-Back maximizes write throughput at the risk of RAM data loss; Refresh-Ahead warms predictable hot keys before TTL expiry.",
+    ],
+    sections: [
+      {
+        heading: "1. Load Balancing Algorithms & Layer 4 vs. Layer 7",
+        body: "Whenever traffic outgrows one server or you need zero-downtime deploys and failover, place a Load Balancer (NGINX, HAProxy, AWS ALB/NLB, Envoy) in front of your server pool. Pick the routing algorithm based on request duration uniformity and hardware symmetry, and choose Layer 4 vs. Layer 7 based on whether routing depends on HTTP content.",
+        table: {
+          caption: "Load Balancing Distribution Algorithms",
+          headers: ["Algorithm", "How It Routes", "Best Fit", "Watch-Out"],
+          rows: [
+            ["Round Robin", "Cycles sequentially: A → B → C → A", "Homogeneous stateless servers with uniform request cost", "Can overload a node if some requests take 10x longer"],
+            ["Weighted Round Robin", "Sends proportional traffic by server weight (e.g., 5:1)", "Mixed server hardware sizes or canary rollouts (5% to v2)", "Static weights don't auto-adapt to live CPU spikes"],
+            ["Least Connections", "Routes to server with fewest active open connections", "Variable request durations (checkout, file streaming, WebSockets)", "Requires LB to track per-backend connection state"],
+            ["IP Hash", "Hashes client IP to pin a user to one backend node", "Legacy sticky sessions when state isn't yet in Redis", "NAT/corporate proxies cause hot-node skew; avoid if stateless"],
+            ["Least Response Time / Geo", "Routes to fastest responding or geographically nearest cluster", "Global multi-region apps minimizing user RTT", "Needs active latency probing or GeoDNS/Anycast"],
+          ],
+        },
+        callout: {
+          type: "example",
+          title: "Layer 4 (Transport) vs. Layer 7 (Application) Load Balancing",
+          body: "Layer 4 (NLB / TCP-UDP): Reads only IP + port, never decrypts HTTP—blazing fast with tiny CPU overhead; ideal for raw TCP, UDP game servers, or VPNs. Layer 7 (ALB / NGINX / Envoy): Terminates TLS and inspects URL path, headers, cookies, and body—routes `/api/*` to API pods, `/video/1080p` to HD streamers, enforces WAF rules, and supports cookie stickiness at slightly higher CPU cost.",
+        },
+      },
+      {
+        heading: "2. The 5 Cache Placement Layers",
+        body: "Production web platforms layer caches from the user's device all the way down to database memory so requests stop as early—and cheaply—as possible:",
+        steps: [
+          "1. Client / Browser Cache: Caches CSS, JS, images, and mobile feed snapshots locally (`Cache-Control`, `ETag`)—0ms network latency and zero bandwidth.",
+          "2. CDN Edge Cache (Cloudflare, CloudFront, Akamai): Serves static media and cacheable HTML from PoPs physically close to global users.",
+          "3. Reverse Proxy Cache (NGINX, Varnish): Caches hot anonymous HTTP responses (e.g., news homepage for 60s) right in front of app servers.",
+          "4. Application & Distributed Cache (Caffeine L1 + Redis/Memcached L2): Stores expensive query results, FX rates, session state, and computed leaderboards in RAM.",
+          "5. Database Internal Cache: Engine-level buffer pools (PostgreSQL `shared_buffers`, InnoDB Buffer Pool) keep hot index/data pages in RAM automatically.",
+        ],
+      },
+      {
+        heading: "3. The 5 Cache Update Strategies Compared",
+        body: "Remember the classic CS joke: the two hardest problems are naming things, cache invalidation, and off-by-one errors. Choose your cache update strategy based on read/write ratio and staleness tolerance:",
+        table: {
+          caption: "Cache Update Strategies — Consistency, Latency & Failure Modes",
+          headers: ["Strategy", "Write & Read Flow", "Strengths", "Trade-Off / Failure Mode"],
+          rows: [
+            ["Cache-Aside (Lazy Loading)", "Read: check cache → miss loads DB & populates cache. Write: update DB + invalidate key.", "Simple; only caches actually-read keys; resilient if cache restarts", "First read pays cache-miss latency; brief stale window if invalidation races"],
+            ["Write-Through", "Write updates cache AND DB synchronously before returning success.", "Cache is always warm and strongly consistent with DB on reads", "Higher write latency (2 hops); pollutes cache with rarely-read writes"],
+            ["Write-Back (Write-Behind)", "Write goes to RAM cache immediately (marked dirty); async worker batch-flushes to DB.", "Ultra-fast write latency; coalesces repeated updates to same key", "Data loss risk if cache node crashes before dirty entries flush to disk"],
+            ["Refresh-Ahead (Prefetching)", "Background job proactively refreshes hot keys right before TTL expires.", "Eliminates user-facing miss spikes on predictable peaks (e.g., 7 AM news)", "Wastes DB queries if access prediction is wrong"],
+            ["Write-Around", "Writes bypass cache directly to DB; cache populates lazily only on subsequent reads.", "Prevents write-heavy logs/one-off writes from evicting hot cached items", "Recently written data always suffers a cache miss on its first read"],
+          ],
+        },
+        callout: {
+          type: "tip",
+          title: "Worked Example: Foreign Exchange (FX) Rate App",
+          body: "Bank FX rates change only twice daily. With Cache-Aside + daily TTL, the first user querying USD/VND triggers 1 upstream bank API call and caches `23,500`; the next 500,000 requests serve directly from Redis in <1ms, shielding the bank API from overload.",
+        },
+      },
+    ],
+    glossary: [
+      { term: "Layer 4 vs. Layer 7 LB", definition: "L4 routes on TCP/UDP IP & port (faster); L7 inspects HTTP path/headers/cookies (smarter routing & TLS termination)." },
+      { term: "Cache Invalidation", definition: "Deleting or overwriting a stale cache entry whenever its underlying source-of-truth database row changes." },
+      { term: "Write-Back (Dirty Entry)", definition: "Caching pattern acknowledging writes in RAM first and flushing dirty keys asynchronously in batches." },
+      { term: "Refresh-Ahead", definition: "Proactively recomputing a cached key just before its TTL expires so hot reads never see a cold miss." },
+    ],
+    interviewScript:
+      "\"I'll front stateless app pods with a Layer 7 Load Balancer using Least Connections to handle uneven request durations, terminate TLS, and route `/static` vs `/api` traffic cleanly. For read scaling, I'll layer CDN edge caching for static assets with Redis Cache-Aside (+ TTL jitter) for dynamic reads, invalidating on DB writes—and only reach for Write-Back if we have extreme write bursts where async batch durability is acceptable.\"",
+    interviewPitfalls: [
+      "Using IP Hash sticky sessions to work around stateful app servers instead of externalizing session state into Redis.",
+      "Proposing Write-Back caching for financial transactions where a Redis node crash before async flush loses committed money.",
+      "Recommending a Layer 4 Load Balancer while simultaneously claiming it will route `/images/*` and `/api/*` to different backend clusters.",
+    ],
+    quickCheck: [
+      {
+        question:
+          "You need a Load Balancer that terminates HTTPS and routes `/video/720p` and `/video/1080p` to separate backend clusters. Which layer is required?",
+        options: [
+          "Layer 4 (Transport Layer) because it reads TCP ports only",
+          "Layer 7 (Application Layer) because inspecting HTTP URL paths and terminating TLS require application-layer awareness",
+          "DNS Round Robin without health checks",
+          "IP Hash at the Ethernet switch level",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Layer 4 LBs only see IP addresses and TCP/UDP ports; content-based URL routing and TLS termination require a Layer 7 Load Balancer (e.g., AWS ALB, NGINX, Envoy).",
+      },
+      {
+        question:
+          "Which cache update strategy delivers the lowest write latency by coalescing frequent updates in RAM, yet carries the highest risk of data loss if the cache crashes before flushing?",
+        options: [
+          "Cache-Aside (Lazy Loading)",
+          "Write-Through",
+          "Write-Back (Write-Behind)",
+          "Write-Around",
+        ],
+        correctIndex: 2,
+        explanation:
+          "Write-Back acknowledges writes directly in cache RAM and flushes dirty entries asynchronously to the database—fast for write-heavy workloads, but vulnerable to node failure before flush.",
+      },
+      {
+        question:
+          "When backend requests have wildly varying execution times (e.g., 5ms health lookups mixed with 800ms report queries), which Load Balancing algorithm prevents slow nodes from piling up?",
+        options: [
+          "Strict Round Robin",
+          "Least Connections",
+          "Random selection",
+          "Static IP Hash",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Least Connections tracks active in-flight requests per server and directs new traffic to whichever backend currently has the fewest open connections.",
+      },
+    ],
+    linkedQuestionId: "sd-basic-lb-caching",
+    references: [
+      { label: "ByteByteGoHq/system-design-101", url: "https://github.com/ByteByteGoHq/system-design-101" },
+    ],
+  },
+
+  // ===================== LESSON 5 =====================
   {
     id: "lesson-sd-int-identity-stateless",
     track: "system-design",
     level: "intermediate",
-    order: 4,
-    title: "Identity, AuthN/AuthZ, JWTs, OAuth 2.0 & Stateless Services",
-    subtitle: "Cookies & sessions vs JWTs, OAuth 2.0 + PKCE, OpenID Connect, and horizontal stateless scaling",
-    readMinutes: 9,
+    category: "Distributed Core",
+    order: 5,
+    title: "Identity, AuthN/AuthZ, OAuth 2.0 & Defense-in-Depth Security",
+    subtitle: "Sessions vs JWTs, OAuth 2.0 + PKCE/OIDC, RBAC vs ABAC, CORS, XSS/CSRF, Cookie Flags & Secure Uploads",
+    readMinutes: 11,
     summary:
-      "Scaling horizontally behind a load balancer requires understanding how identity is verified, how permissions are enforced, and why session state must live outside individual app servers.",
+      "Scaling horizontally behind a load balancer requires rock-solid identity, fine-grained authorization, stateless services, and Defense-in-Depth security—from password hashing and OAuth 2.0 to CORS, XSS/CSRF prevention, cookie hardening, and secure file uploads.",
     learningObjectives: [
-      "Clearly distinguish Authentication (AuthN) from Authorization (AuthZ).",
-      "Compare Server-Side Sessions vs Stateless JWTs (especially revocation and storage security).",
-      "Walk through OAuth 2.0 Authorization Code + PKCE + OpenID Connect (OIDC) step-by-step.",
-      "Explain why externalizing state makes services stateless and horizontally scalable.",
+      "Clearly distinguish Authentication (AuthN) from Authorization (AuthZ: RBAC vs. ABAC) and secure password storage (Argon2/bcrypt + salt, MFA).",
+      "Compare Server-Side Sessions vs. Stateless JWTs and trace OAuth 2.0 Authorization Code + PKCE + OIDC.",
+      "Harden APIs & browsers using Defense in Depth: API key hygiene, CORS, input whitelisting, encryption in-transit/at-rest, XSS/CSP, CSRF, and Cookie flags.",
+      "Design secure real-world flows (File Upload, Financial Transfers) while articulating Security vs. Performance trade-offs.",
     ],
     intuition: {
       title: "Passport vs Boarding Pass",
@@ -429,15 +635,31 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
         },
       },
       {
-        heading: "3. Stateless vs Stateful Services",
-        body: "If Server A stores a fan's checkout cart in local RAM (stateful), the Load Balancer must pin that fan to Server A using sticky sessions. If Server A crashes or scales down during a deploy, the fan's cart vanishes—and heavy users overload individual nodes.\n\nMoving ephemeral state to Redis and durable state to PostgreSQL makes your app tier stateless: any pod can handle any request, autoscaling adds/removes pods cleanly, and rolling deployments cause zero dropped sessions.",
+        heading: "3. Stateless Services, RBAC vs. ABAC & Defense-in-Depth Security",
+        body: "Keep app servers stateless by storing sessions, carts, and seat holds in Redis/PostgreSQL—never local RAM—so any pod behind a load balancer serves any request without sticky sessions. For **AuthN**, never store plaintext passwords: hash with **Argon2id / bcrypt / PBKDF2** + a unique per-user random **salt** (defeating rainbow tables) and enforce **MFA/2FA (OTP)** on sensitive actions. For **AuthZ**, choose **RBAC** (simple role sets like `ADMIN`/`EDITOR`, watch out for role explosion) vs. **ABAC** (fine-grained conditional rules like *accounting dept + low-sensitivity file + business hours + allowed IP*).\n\nApply **Defense in Depth** across every layer—network, API, browser, and storage—while acknowledging security-vs-performance trade-offs (e.g., TLS handshakes and strong password hashing deliberately consume CPU):",
+        table: {
+          caption: "Defense-in-Depth Web, API & Data Security Matrix",
+          headers: ["Security Control", "Threat Mitigated", "Production Implementation"],
+          rows: [
+            ["API Keys & Rate Limiting", "Credential leaks, DoS & brute-force login", "Store keys server-side (never in client JS), scope least-privilege, rotate periodically; lock login after e.g. 5 failures / 10 min"],
+            ["CORS & Input Validation", "Unauthorized cross-origin API calls, SQLi, XSS", "Allow only trusted explicit origins (never `*` with credentials); validate & whitelist all body/query/upload inputs at the API boundary"],
+            ["XSS & CSRF Defense", "Injected browser scripts stealing tokens; forged cross-site requests", "Escape/encode output + strict Content-Security-Policy (CSP) for XSS; anti-CSRF tokens + `SameSite` cookies + re-auth on money transfers"],
+            ["TLS, HSTS & Encryption at Rest", "MITM eavesdropping & stolen disks/backups", "Enforce HTTPS/TLS 1.3 + HSTS header in transit; encrypt DB volumes, backups, and sensitive PII/card fields (or KMS/HSM) at rest"],
+            ["Cookie Security Flags", "Session hijacking over HTTP, XSS theft, cross-site forgery", "Set `Secure` (HTTPS-only) + `HttpOnly` (blocks JS access) + `SameSite=Strict|Lax` + `__Host-` / `__Secure-` prefixes + tight path/expiry"],
+          ],
+        },
+        callout: {
+          type: "example",
+          title: "Worked Security Blueprint: Secure Document Upload",
+          body: "1) Require AuthN + rate limit. 2) Whitelist file MIME/magic bytes (e.g., PNG/JPG only) & enforce max byte size. 3) Run antivirus/malware scan asynchronously. 4) Rename file to a random UUID (never trust original filenames). 5) Store in a private S3 bucket with server-only IAM read, enforcing AuthZ (`uploader` or authorized group) before issuing short-lived presigned download URLs.",
+        },
       },
     ],
     glossary: [
       { term: "RBAC / ABAC", definition: "Role-Based vs Attribute-Based Access Control—models for deciding authorization permissions." },
       { term: "PKCE", definition: "Proof Key for Code Exchange—cryptographic challenge preventing OAuth authorization code theft." },
       { term: "OIDC", definition: "OpenID Connect—an identity layer on top of OAuth 2.0 that issues a standardized ID Token." },
-      { term: "Sticky Sessions", definition: "Load balancer affinity pinning a user to one backend server; hurts fault tolerance and even scaling." },
+      { term: "Defense in Depth", definition: "Layering independent security controls (firewall, TLS, auth, input validation, encryption, audit logs) so no single breach compromises the system." },
     ],
     interviewScript:
       "\"I'll separate AuthN from AuthZ using OAuth 2.0 + PKCE with OpenID Connect for sign-in, issuing short-lived asymmetric JWT access tokens (10-minute expiry) verified at the API Gateway via JWKS, paired with HttpOnly rotating refresh tokens stored in Redis so we can revoke compromised sessions immediately. All application pods remain completely stateless.\"",
@@ -473,6 +695,19 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
         explanation:
           "Externalizing session state to Redis makes app servers stateless so any instance can serve any request and survive restarts.",
       },
+      {
+        question:
+          "Which combination of cookie flags protects a session cookie from JavaScript exfiltration (XSS), unencrypted network sniffing, and cross-site request forgery (CSRF)?",
+        options: [
+          "`Public; AllowAll; MaxAge=999999`",
+          "`HttpOnly; Secure; SameSite=Strict` (or `Lax`) with a `__Host-` prefix",
+          "Storing the raw JWT inside `localStorage` without cookies",
+          "`CORS: *` with plain HTTP",
+        ],
+        correctIndex: 1,
+        explanation:
+          "`HttpOnly` blocks JavaScript (`document.cookie`) from reading the token during an XSS attack, `Secure` forces HTTPS-only transmission, and `SameSite` stops browsers from attaching cookies to third-party CSRF requests.",
+      },
     ],
     linkedQuestionId: "sd-int-ticket-booking",
     references: [
@@ -481,12 +716,13 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
     ],
   },
 
-  // ===================== LESSON 5 =====================
+  // ===================== LESSON 6 =====================
   {
     id: "lesson-sd-int-ratelimit-events",
     track: "system-design",
     level: "intermediate",
-    order: 5,
+    category: "Distributed Core",
+    order: 6,
     title: "Distributed Rate Limiting, Redis Atomicity & Event Fan-Out",
     subtitle: "Token Bucket vs Sliding Window, atomic Lua scripts, fail-open vs fail-closed & priority queues",
     readMinutes: 9,
@@ -587,22 +823,23 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
     ],
   },
 
-  // ===================== LESSON 6 =====================
+  // ===================== LESSON 7 =====================
   {
     id: "lesson-sd-int-distributed-reliability",
     track: "system-design",
     level: "intermediate",
-    order: 6,
-    title: "Replication, Sharding, CAP Theorem, Queues & Kafka Event Streaming",
-    subtitle: "Hot shards, CP vs AP trade-offs, microservices + API gateway, DLQs, idempotency keys & event logs",
-    readMinutes: 10,
+    category: "Distributed Core",
+    order: 7,
+    title: "Consistency Models, Sharding, CAP, Backpressure & Locking",
+    subtitle: "Strong/Eventual/Weak consistency, 4 sharding strategies, MQ backpressure, HTTP idempotency & Pessimistic vs Optimistic locking",
+    readMinutes: 12,
     summary:
-      "When a single database or monolith hits its write ceiling during a viral launch, distributed reliability depends on replication, smart shard keys, CAP-aware consistency, async queues with DLQs, idempotency keys, and Kafka event streams.",
+      "When a single database or service hits its write ceiling, distributed reliability depends on choosing the right consistency model per feature, sharding cleanly, applying backpressure on async queues, and preventing double-writes with idempotency keys and locks.",
     learningObjectives: [
-      "Distinguish Replication (scaling reads + failover) from Sharding (scaling writes) and prevent hot shards.",
-      "Apply the CAP theorem per subsystem (CP for seat booking vs AP for browsing) instead of as a blanket label.",
-      "Design idempotent APIs and offload slow post-checkout tasks to Message Queues + Dead-Letter Queues (DLQs).",
-      "Know exactly when to choose Apache Kafka over a point-to-point queue (SQS/RabbitMQ).",
+      "Compare Strong, Eventual, and Weak Consistency (plus Session & Read-Your-Writes), Sync vs. Async Replication, and Failover lag risks.",
+      "Choose across the 4 Sharding strategies (Range, Hash, Directory/Key-based, Geo-based) without creating hot shards.",
+      "Apply Message Queue backpressure controls and choose cleanly between SQS/RabbitMQ and Apache Kafka.",
+      "Enforce API idempotency across HTTP verbs and choose between Pessimistic (`FOR UPDATE`) and Optimistic (`version`) locking.",
     ],
     intuition: {
       title: "Why Sharding by Concert ID Melts One Server",
@@ -616,17 +853,41 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
     ],
     sections: [
       {
-        heading: "1. Replication, Sharding & CAP Theorem in Practice",
-        body: "Start with Leader-Follower replication: writes go to the Primary, reads scale across Read Replicas. If a user updates their profile and refreshes 50ms later, replication lag might show stale data—solve this by routing a user's own reads to the primary for a short window (read-your-own-writes).\n\nOnce writes exceed a single primary, shard horizontally. Never pick a low-cardinality or viral key like `concert_id` alone—use a composite key `(concert_id, section_id)` or hash `order_id`. And apply CAP per subsystem: during a partition, seat booking MUST be CP (refuse ambiguous writes rather than double-sell), while catalog browsing stays AP (serve cached listings).",
+        heading: "1. Consistency Spectrum, Replication, Failover & CAP in Practice",
+        body: "Picture two retail branches sharing one warehouse when the network link drops (a Partition): you either pause sales at Branch B until sync restores (**CP — Strong Consistency**, zero overselling) or let both keep selling and reconcile conflicts later (**AP — High Availability**, smooth UX, risk of selling the last laptop twice). Start with Leader-Follower replication: **Synchronous replication** waits for replicas before confirming (Strong Consistency, higher write latency), while **Asynchronous replication** responds immediately and propagates in the background (Eventual Consistency, faster writes, but failover risks serving stale data if the standby lags behind).",
+        table: {
+          caption: "Consistency Models Spectrum in Distributed Systems",
+          headers: ["Consistency Model", "Guarantee", "Latency & Availability", "Ideal Use Case"],
+          rows: [
+            ["Strong Consistency", "Every read immediately reflects the latest committed write across all nodes", "Higher write latency; may reject writes during network partitions (CP)", "Bank balances, airline/concert seat inventory, payment ledgers"],
+            ["Session / Read-Your-Writes", "A user always sees their own recent writes (e.g., routing own reads to primary briefly)", "Low overhead; bridges UX gap on async replicas", "User profile updates, newly posted comments"],
+            ["Eventual Consistency", "Replicas temporarily diverge, but converge to identical state once writes stop", "Fast reads/writes & high availability (AP)", "Social avatars, timelines, CDN caches, Cassandra/DynamoDB"],
+            ["Weak Consistency", "No strict timeframe guaranteed for all replicas to converge", "Lowest coordination overhead", "Live game leaderboards, coarse 60s catalog caches, VoIP streams"],
+          ],
+        },
         callout: {
           type: "example",
           title: "Real-World CAP Split in One App",
-          body: "In your ticket app, the Seat Reservation Service is CP (strong consistency—never sell Seat 5A twice), while the Event Search & Reviews Service is AP (showing a slightly stale review count is far better than returning HTTP 500).",
+          body: "Never label an entire application 'CP' or 'AP'. In a ticketing platform, Seat Inventory & Payments are CP (refuse ambiguous writes rather than double-sell Seat 5A), while Event Search & Reviews stay AP (serving a 3-second stale review count beats returning HTTP 500).",
         },
       },
       {
-        heading: "2. Idempotency Keys, Message Queues (DLQ) & Kafka Event Streaming",
-        body: "Mobile networks drop responses constantly. If a fan taps 'Pay Now', gets a timeout, and taps again, the backend must NOT charge their card twice. Have the client generate a unique `Idempotency-Key: uuid` per checkout attempt; store it in a unique DB column inside the same transaction as the order so retries return the saved result.\n\nKeep checkout fast by offloading email/PDF/fraud work asynchronously:",
+        heading: "2. The 4 Database Sharding Strategies",
+        body: "When writes exceed a single primary node, partition data horizontally across independent shards. Always justify your **shard key**—a high-cardinality attribute used frequently in queries that avoids hot-shard skew (never shard solely by `concert_id` during a viral drop; combine strategies like Geo + Hash when regional clusters still grow too large):",
+        table: {
+          caption: "4 Sharding / Partitioning Strategies Compared",
+          headers: ["Strategy", "How It Partitions", "Strengths", "Key Risk / Limitation"],
+          rows: [
+            ["Range-Based", "Contiguous key intervals (IDs 1–1M → Shard 1, A–I → Shard A)", "Simple; fast range queries within one shard", "Uneven data/traffic skew (hot ranges)"],
+            ["Hash-Based", "`hash(user_id) % N` (or Consistent Hashing ring)", "Even load distribution across shards", "Range queries scatter across all shards; resharding needs Consistent Hashing"],
+            ["Directory / Key-Based", "Lookup table maps category/tier (Enterprise → Shard A, SMB → Shard B)", "Maximum routing flexibility aligned to query patterns", "Lookup table becomes a critical dependency & maintenance burden"],
+            ["Geo-Based", "Partitions by user geography (US → US cluster, EU → EU cluster)", "Lowest regional latency; satisfies data residency laws (GDPR)", "Population skew across regions & cross-region sync complexity"],
+          ],
+        },
+      },
+      {
+        heading: "3. Message Queues, Backpressure & Kafka Event Streaming",
+        body: "Offload slow background work (video transcoding, ticket PDFs, confirmation emails) via Producer → Queue → Consumer decoupling so user requests return immediately. When producers flood a queue faster than consumers can drain it, apply **Backpressure** to prevent OOM crashes: (1) set broker memory/queue-depth thresholds that block or reject new publishes (e.g., RabbitMQ flow control), (2) signal producers to throttle or pause when backlog exceeds a limit, and (3) pair auto-scaling consumer pools with durable disk-backed queues & Dead-Letter Queues (DLQs).",
         table: {
           caption: "Point-to-Point Queue (SQS/RabbitMQ) vs Event Streaming (Kafka)",
           headers: ["Feature", "Message Queue (SQS / RabbitMQ)", "Event Streaming (Apache Kafka)"],
@@ -634,20 +895,32 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
             ["Message Lifecycle", "Deleted once acknowledged by a worker", "Persisted in an append-only log for days/weeks"],
             ["Consumers", "Competing workers (1 job -> 1 worker)", "Multiple independent consumer groups each read every event"],
             ["Replayability", "No (unless moved to DLQ)", "Yes — rewind consumer offset to replay historical events"],
-            ["Best Fit", "Task queues (send email, generate PDF) + DLQ", "Audit logs, analytics pipelines, CDC, multi-service fan-out"],
+            ["Best Fit", "Task queues (send email, transcode video) + DLQ", "Audit logs, analytics pipelines, CDC, multi-service fan-out"],
           ],
         },
         code: {
           language: "architecture",
-          snippet: `POST /orders (Idempotency-Key: uuid-123)\n  -> API Gateway (Token Bucket Bot Limit)\n  -> Order Service (ACID Seat Hold + Idempotency Table)\n  -> Kafka Topic: orders.confirmed (Partitioned, Durable, Replayable)\n       |-> Consumer Group A: Ticket PDF + S3 + Email (with DLQ on failure)\n       |-> Consumer Group B: Real-Time Analytics / ClickHouse\n       |-> Consumer Group C: Anti-Scalping Fraud Detection`,
+          snippet: `POST /orders (Idempotency-Key: uuid-123)\n  -> API Gateway (Token Bucket Bot Limit)\n  -> Order Service (ACID Seat Hold + Idempotency Table)\n  -> Kafka Topic: orders.confirmed (Partitioned, Durable, Replayable)\n       |-> Consumer Group A: Ticket PDF + S3 + Email (with DLQ + Backpressure)\n       |-> Consumer Group B: Real-Time Analytics / ClickHouse\n       |-> Consumer Group C: Anti-Scalping Fraud Detection`,
+        },
+      },
+      {
+        heading: "4. API Idempotency & Distributed Locking (Pessimistic vs. Optimistic)",
+        body: "In REST, `GET`, `PUT`, and `DELETE` are naturally idempotent, whereas `POST` and `PATCH` are NOT—network timeouts + client retries will double-charge cards unless guarded by a unique `Idempotency-Key` committed inside the same transaction. For concurrent database mutations on the same record, pick your locking strategy by contention level:",
+        table: {
+          caption: "Pessimistic Locking vs. Optimistic Locking",
+          headers: ["Strategy", "SQL Mechanism", "Best Fit", "Trade-Off / Failure Mode"],
+          rows: [
+            ["Pessimistic Locking", "`SELECT ... FOR UPDATE` locks row until commit/rollback", "High contention & strict financial/seat-booking invariants", "Blocks concurrent transactions; lowers throughput; deadlock risk if lock order varies"],
+            ["Optimistic Locking", "Read `version`, then `UPDATE ... SET version = version + 1 WHERE id = ? AND version = ?`", "Read-heavy, low-contention edits (profiles, configs, counters)", "Zero lock blocking, but concurrent conflicts force rollback + application retry loops"],
+          ],
         },
       },
     ],
     glossary: [
       { term: "Hot Shard", definition: "A single database partition receiving disproportionate traffic due to a skewed shard key." },
-      { term: "Dead-Letter Queue (DLQ)", definition: "A holding queue for poison messages that fail processing after max retries, preventing queue jams." },
-      { term: "Idempotency Key", definition: "A client-generated unique token ensuring repeated retries of a request execute at most once." },
-      { term: "Replication Lag", definition: "The delay (ms to seconds) between a write committing on the primary DB and appearing on read replicas." },
+      { term: "Backpressure", definition: "Flow-control mechanism signaling producers to slow down or pause when queues/consumers saturate." },
+      { term: "Idempotency Key", definition: "A client-generated unique token ensuring repeated retries of a POST/PATCH request execute at most once." },
+      { term: "Pessimistic vs. Optimistic Lock", definition: "Pessimistic locks rows upfront (`FOR UPDATE`); Optimistic checks a `version` column at commit and retries on conflict." },
     ],
     interviewScript:
       "\"We'll scale reads with leader-follower replicas (routing read-your-own-writes to primary), shard orders by `(concert_id, section_id)` to avoid hot-event skew, enforce CP consistency on seat holds with client Idempotency Keys, and publish `orders.confirmed` to Kafka so PDF generation (with a DLQ), analytics, and fraud detection consume independently.\"",
@@ -683,6 +956,19 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
         explanation:
           "Kafka persists an append-only partitioned log so independent consumer groups track their own offsets and can replay historical events.",
       },
+      {
+        question:
+          "When should you prefer Optimistic Locking (`WHERE id = ? AND version = ?`) over Pessimistic Locking (`SELECT ... FOR UPDATE`)?",
+        options: [
+          "When 1,000 concurrent threads hammer the exact same bank ledger row every second",
+          "When read concurrency is high, write conflicts on the same record are rare, and you want to avoid holding blocking DB row locks",
+          "When the database does not support `WHERE` clauses",
+          "When you want to disable retries completely",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Optimistic locking avoids lock contention and deadlocks in low-conflict workloads by validating a version column on commit; high-contention financial rows favor pessimistic or atomic conditional SQL.",
+      },
     ],
     linkedQuestionId: "sd-int-notifications",
     references: [
@@ -691,12 +977,13 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
     ],
   },
 
-  // ===================== LESSON 7 =====================
+  // ===================== LESSON 8 =====================
   {
     id: "lesson-sd-int-distributed-primitives",
     track: "system-design",
     level: "intermediate",
-    order: 7,
+    category: "Distributed Core",
+    order: 8,
     title: "Consistent Hashing, Distributed Locking & Consensus",
     subtitle: "Virtual nodes, Bloom filters, Raft/Paxos, Gossip, Merkle trees & fencing tokens",
     readMinutes: 10,

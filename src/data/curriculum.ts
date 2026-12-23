@@ -45,15 +45,15 @@ export const TRACKS: TrackMeta[] = [
     theme: "indigo",
     isFlagship: true,
     tagline:
-      "Distributed systems, DDIA storage engines, multi-region consistency, migrations & Staff+ RFCs",
+      "Distributed systems, L4/L7 scaling, DDIA storage engines, Clean/Hexagonal Web Architecture & Staff+ RFCs",
     description:
-      "End-to-end Staff/Principal architecture interviews covering capacity math, consistent hashing, quorums, double-entry ledgers, real-time feeds, zero-downtime migrations, and enterprise RAG/LLM serving.",
+      "End-to-end Senior-to-Principal architecture curriculum covering capacity math, L4/L7 load balancing, multi-layer caching, defense-in-depth security, CAP/sharding/quorums, Clean & Hexagonal Web Architecture, zero-downtime migrations, and enterprise RAG/LLM serving.",
     defaultLanguage: "architecture",
     corePillars: [
-      "DDIA Storage & Consensus",
-      "High-Concurrency & Caching",
-      "Multi-Region DR & Migrations",
-      "Principal RFC & Trade-Off Defense",
+      "Foundations, LB & Multi-Layer Cache",
+      "Distributed Systems & Reliability",
+      "Clean & Hexagonal Web Architecture",
+      "Multi-Region DR & Principal RFCs",
     ],
   },
   {
@@ -833,6 +833,158 @@ const BASE_QUESTION_BANK: InterviewQuestion[] = [
     ],
     recommendedLanguage: "architecture",
     estimatedMinutes: 30,
+  },
+  {
+    id: "sd-basic-lb-caching",
+    track: "system-design",
+    level: "basic",
+    subtopic: "Scaling & Caching",
+    title: "Load Balancer Architecture (L4 vs L7) & Multi-Layer Cache Update Strategies",
+    prompt:
+      "A high-traffic media and e-commerce platform serves mixed workloads: fast catalog lookups (5ms), heavy checkout queries (400ms), and HD/SD video streaming (`/video/1080p`, `/video/720p`). Design the Load Balancing layer (L4 vs. L7 and routing algorithms) and a 5-tier caching strategy comparing Cache-Aside, Write-Through, Write-Back, Refresh-Ahead, and Write-Around.",
+    interviewerIntent:
+      "Tests crisp foundational command of OSI Layer 4 vs. Layer 7 routing, traffic-distribution algorithms, cache placement tiers, and cache invalidation trade-offs.",
+    expectedConcepts: [
+      "Layer 4 (TCP/UDP IP+Port, low overhead) vs. Layer 7 (HTTP/HTTPS URL/header/cookie routing + TLS termination)",
+      "Routing algorithms: Round Robin, Weighted RR, Least Connections (for variable request latency), IP Hash caveats",
+      "5 cache placement tiers: Browser/Client, CDN Edge, Reverse Proxy, App/Distributed Redis, DB Buffer Pool",
+      "Cache update strategies: Cache-Aside, Write-Through, Write-Back (RAM data loss risk), Refresh-Ahead, Write-Around",
+      "TTL jitter to prevent simultaneous cache avalanche expirations",
+    ],
+    recommendedLanguage: "architecture",
+    starterTemplate: `1. Load Balancer Tier (Layer 4 vs. Layer 7 & Routing Algorithm):\n\n2. 5-Tier Cache Placement (Client -> CDN -> Reverse Proxy -> Redis -> DB):\n\n3. Cache Update & Invalidation Strategy (Catalog vs. FX Rates vs. Write-Heavy Counters):\n\n4. Failure Modes (Cache Stampede, Node Failure, Stale Reads):`,
+    estimatedMinutes: 25,
+    seniorAnswer:
+      "Place a Layer 7 Load Balancer (ALB/NGINX/Envoy) in front of stateless web/API pods to terminate TLS and route by URL path (`/video/1080p` vs `/video/720p` vs `/api/*`), using Least Connections so mixed 5ms and 400ms requests never pile up on slow pods; reserve Layer 4 NLB for raw TCP/UDP non-HTTP protocols. Layer caching across all 5 tiers: Browser `Cache-Control`, CDN Edge for static/video assets, Reverse Proxy (60s) for anonymous homepages, Redis Cache-Aside with jittered TTLs for dynamic catalog reads (invalidating on DB write), and DB Buffer Pools.",
+    staffUpgrade:
+      "Match update strategy to workload semantics instead of one-size-fits-all: Cache-Aside for general read-heavy entities, Write-Through for low-write configs requiring instant freshness, Refresh-Ahead for predictable 7 AM news traffic peaks, Write-Around for write-once audit logs so they don't evict hot keys, and reserve Write-Back strictly for non-financial counters backed by replication/WAL durability.",
+    redFlags: [
+      "Claiming a Layer 4 Load Balancer can inspect HTTP URL paths or terminate SSL cookies.",
+      "Proposing Write-Back caching for payment balances without addressing RAM loss on node crash.",
+      "Using IP Hash sticky sessions to hide stateful in-memory user sessions instead of moving sessions to Redis.",
+    ],
+    followUpProbes: [
+      "What happens during a corporate NAT burst if you pick IP Hash?",
+      "How do you prevent a cache avalanche when 50,000 product keys all expire at 10:05 AM?",
+    ],
+    tradeOffs: [
+      "Layer 7 LB adds URL/header routing intelligence & WAF integration at slightly higher CPU/latency cost than Layer 4.",
+      "Write-Through guarantees warm consistent reads at the cost of doubling write latency (2 synchronous writes).",
+    ],
+  },
+  {
+    id: "sd-int-clean-core-domain",
+    track: "system-design",
+    level: "intermediate",
+    subtopic: "Web Architecture",
+    title: "Refactoring a Legacy Controller into Core Domain Models & Repository Pattern",
+    prompt:
+      "An e-book checkout controller mixes HTTP request parsing, raw SQL queries to fetch prices and insert orders, total-price arithmetic, and HTTP session writes in one 90-line method. It has zero unit tests, allows invalid emails and negative quantities into production, and blocks a PostgreSQL migration. Refactor this design cleanly separating Core Code from Infrastructure Code using Domain Models (Entities & Value Objects) and the Repository Pattern.",
+    interviewerIntent:
+      "Evaluates whether the candidate can distinguish pure Core Domain code from Infrastructure code (avoiding leaky DB-shaped abstractions), enforce invariants at construction, and unlock fast unit testing.",
+    expectedConcepts: [
+      "The 2 Core Code rules: zero direct external I/O (DB/HTTP/files/clock) and zero framework/runtime context requirement",
+      "Leaky abstraction awareness: a generic `DbConnection.insert(table, map)` interface still couples core to DB schema",
+      "Domain Entity (`Order`) enforcing invariants (`quantity > 0`, computed `totalAmount`) + immutable Value Objects (`EmailAddress`, `Money`)",
+      "Repository Pattern: domain-owned `OrderRepository` interface vs. Infrastructure `JdbcOrderRepository` / `JpaOrderRepository` adapter",
+      "Testing pyramid shift: <5ms JUnit unit tests with `InMemoryOrderRepository` + targeted Testcontainers integration tests for SQL adapter",
+    ],
+    recommendedLanguage: "java",
+    starterTemplate: `// 1. Immutable Value Object (EmailAddress / Money) & Order Entity with constructor invariants:\n\n// 2. Domain Repository Interface (OrderRepository):\n\n// 3. Infrastructure Implementation (JdbcOrderRepository) vs. InMemoryOrderRepository for unit tests:`,
+    estimatedMinutes: 30,
+    seniorAnswer:
+      "Extract immutable Value Objects (`EmailAddress`, `Money` Java records) and a pure `Order` Entity whose constructor rejects invalid `ebookId`, malformed emails, or non-positive quantities and computes `totalAmount` internally—eliminating half-valid objects. Define a domain-level `OrderRepository` interface (`save(Order)`, `getById(long)`) with zero Spring/SQL imports, move all JDBC/JPA table mapping into `JdbcOrderRepository` in Infrastructure, and leave the Controller purely to translate HTTP input/output.",
+    staffUpgrade:
+      "Call out subtle infrastructure leaks like `Instant.now()` (inject `java.time.Clock`) and leaky DB-shaped interfaces (`ConnectionInterface.insert(table, row)`). Enforce the boundary deterministically in CI with ArchUnit rules forbidding `domain..` from importing `org.springframework..` or `jakarta.persistence..`, and pair millisecond in-memory domain tests with Testcontainers integration tests on the real repository adapter.",
+    redFlags: [
+      "Keeping `@Entity` and `@Table` annotations plus lazy ORM relationships directly on the core domain model and calling it decoupled.",
+      "Validating business invariants only in controller annotations while allowing invalid `Order` instances to be constructed from CLI or queue consumers.",
+      "Skipping real DB integration tests for `JdbcOrderRepository` because `InMemoryOrderRepository` tests pass.",
+    ],
+    followUpProbes: [
+      "If you wrap PDO/JDBC inside a `ConnectionInterface`, why is a service calling `connection.insert(\"orders\", map)` still infrastructure code?",
+      "Where should fetching the e-book price live so the controller doesn't execute database queries directly?",
+    ],
+    tradeOffs: [
+      "Mapping between pure Domain Entities and JPA/SQL models adds boilerplate, traded for framework-upgrade resilience and millisecond unit testing.",
+      "Worth the upfront structure for long-lived core domains (>2 years); unnecessary ceremony for short-lived static CRUD prototypes.",
+    ],
+  },
+  {
+    id: "sd-int-cqrs-application-services",
+    track: "system-design",
+    level: "intermediate",
+    subtopic: "Web Architecture",
+    title: "Separating Read/View Models (CQRS) & Framework-Agnostic Application Services",
+    prompt:
+      "Your `Order` domain entity has grown to 900 lines because checkout writes, admin list pages, JSON mobile feeds, and revenue reports all load the same mutable entity—recently leaking internal admin notes into a public JSON response. Meanwhile, checkout logic lives inside an HTTP controller and cannot be reused by a new CLI batch importer. Redesign both the read and write sides using Read/View Models (CQRS), Application Services, Command Objects, and Constructor Dependency Injection.",
+    interviewerIntent:
+      "Tests practical CQRS judgment (pragmatic shared-DB projections before distributed dual stores), clean use-case encapsulation via Command DTOs, and DI vs. Service Locator hygiene.",
+    expectedConcepts: [
+      "Why reusing mutable Write Entities for reads violates least capability (exposing mutators & sensitive fields) and causes bloat",
+      "Read Models & immutable View Models (`OrderListViewModel` record) queried via dedicated Read Repositories (`OrderListViewRepository`)",
+      "Pragmatic shared-DB CQRS first vs. event-synced separate read stores when read scaling truly requires it",
+      "Framework-agnostic Application Service (`PlaceOrderService.handle(PlaceOrderCommand)`) reusable across REST, CLI, queues, and tests",
+      "Constructor Dependency Injection wired at Composition Root vs. Service Locator (`ApplicationContext.getBean`) anti-pattern",
+    ],
+    recommendedLanguage: "java",
+    starterTemplate: `// 1. Write Side: PlaceOrderCommand record + PlaceOrderService (constructor DI):\n\n// 2. Read Side: OrderListViewModel record + OrderListViewRepository:\n\n// 3. Thin OrderController delegating writes to PlaceOrderService and reads to OrderListViewRepository:`,
+    estimatedMinutes: 30,
+    seniorAnswer:
+      "Split writes and reads cleanly. On the write side, extract checkout orchestration into a framework-agnostic `PlaceOrderService.handle(PlaceOrderCommand)` receiving `OrderRepository` and `ProductRepository` via constructor injection; the HTTP controller only maps JSON into `PlaceOrderCommand` and returns the `OrderId`, so the CLI importer calls the exact same service. On the read side, stop returning `Order` entities from `GET` endpoints—create an immutable `OrderListViewModel` Java record populated directly by an optimized SQL `JOIN` inside `OrderListViewRepository`.",
+    staffUpgrade:
+      "Explicitly distinguish pragmatic single-database CQRS (separate Read/Write models + integration tests preventing schema-interpretation drift) from full dual-store CQRS (syncing a read store like Elasticsearch via Transactional Outbox + Domain Events). Also highlight why Application Services manage transaction boundaries while keeping complex domain math inside Domain Entities, and why Service Locator conceals dependencies until runtime.",
+    redFlags: [
+      "Spinning up Kafka + MongoDB + Debezium on Day 1 for a simple 20-row order list just because 'CQRS requires two databases.'",
+      "Calling `applicationContext.getBean(...)` inside `PlaceOrderService` instead of explicit constructor injection.",
+      "Moving all domain validation out of `Order` into `PlaceOrderService`, creating an anemic domain model.",
+    ],
+    followUpProbes: [
+      "If both Write and Read repositories share the same SQL tables, how do you catch regressions when pricing storage changes from integer cents to decimals?",
+      "What belongs in an Application Service vs. a Domain Service?",
+    ],
+    tradeOffs: [
+      "Shared-DB Read Repositories keep consistency strong and operations simple, at the cost of shared schema coupling guarded by integration tests.",
+      "Event-synced separate Read Stores unlock independent read scaling/denormalization, traded for eventual consistency and projection-replay complexity.",
+    ],
+  },
+  {
+    id: "sd-adv-hexagonal-ports-adapters",
+    track: "system-design",
+    level: "advanced",
+    subtopic: "Web Architecture",
+    title: "Designing a Hexagonal (Ports & Adapters) Architecture for Multi-Channel & Bounded-Context Systems",
+    prompt:
+      "An enterprise commerce platform started as a classic 3-tier app where Active Record models dictate business logic and the Order module queries the Customer database directly. Leadership now needs: (1) REST API + CLI CSV order ingestion, (2) switching email notifications to multi-channel Email/SMS, (3) zero-downtime migration from MySQL to PostgreSQL, and (4) clean Bounded Context isolation between Order and Customer. Architect the system using Modern DDD Layering and Hexagonal Architecture (Ports & Adapters).",
+    interviewerIntent:
+      "Assesses Staff-level application architecture: inward Dependency Rule, Primary vs. Secondary Ports, 1-to-N Adapter swappability, Bounded Context anti-corruption ports, and pragmatism against lasagna over-engineering.",
+    expectedConcepts: [
+      "Modern DDD Layers (Domain, Application, Infrastructure) enforcing the one-way inward Dependency Rule & Hollywood Principle",
+      "Primary / Driving Input Ports & Adapters (REST Controller, CLI CSV Importer, JUnit Test Harness)",
+      "Secondary / Driven Output Ports & 1-to-N Adapters (Persistence: JPA/MySQL/PostgreSQL/InMemory; Notification: Email/SMS/FakeLog)",
+      "Cross-Bounded-Context Anti-Corruption Port (`CustomerContextPort` + `CustomerContextHttpAdapter`) replacing cross-DB table joins",
+      "Composition Root DI bindings for prod vs. test + ArchUnit verification + pragmatic scoping to avoid lasagna code on trivial CRUD",
+    ],
+    recommendedLanguage: "architecture",
+    starterTemplate: `1. Layering & Package Dependency Rule (Domain <- Application <- Infrastructure):\n\n2. Primary (Driving) & Secondary (Driven) Ports + 1-to-N Adapters:\n\n3. Cross-Bounded-Context Isolation (Order -> CustomerContextPort):\n\n4. Testing Strategy & Pragmatic Guardrails Against Over-Engineering:`,
+    estimatedMinutes: 35,
+    seniorAnswer:
+      "Structure the Order module into `domain/` (pure Entities, Value Objects, Events, `OrderRepository` port), `application/` (`PlaceOrderHandler`, `PlaceOrderCommand`, `OrderNotification` port), and `infrastructure/` (all concrete adapters). REST (`OrderRestController`) and CLI (`ImportOrderCsvCommand`) become two Primary Adapters calling `PlaceOrderHandler` untouched. Persistence, Email/SMS notifications, and Customer lookups become Secondary Output Ports wired via Spring `@Configuration`, letting us run dual-DB migration adapters or swap `InMemoryOrderRepository` + `FakeOrderNotification` in tests.",
+    staffUpgrade:
+      "Frame Hexagonal Architecture as a preparatory seam for Modular Monolith → Microservice evolution: isolating Customer behind `CustomerContextPort` lets an in-process adapter later flip to a gRPC/REST HTTP adapter with zero core code changes. Enforce the inward Dependency Rule automatically via ArchUnit in CI, mandate integration tests for every production adapter, and explicitly carve out simple read-only admin CRUD from full Hexagonal ceremony to prevent 'lasagna architecture.'",
+    redFlags: [
+      "Allowing `Order` domain code to import `RestTemplate`, `JpaRepository`, or `Customer` DB tables directly.",
+      "Applying 6 layers of interfaces and mappers to a trivial static dropdown endpoint.",
+      "Claiming in-memory adapter unit tests eliminate the need for integration tests against real MySQL/PostgreSQL and SMTP.",
+    ],
+    followUpProbes: [
+      "How does Hexagonal Architecture make extracting a Modular Monolith module into a standalone microservice dramatically cheaper?",
+      "Where would you intentionally skip Ports & Adapters to keep team velocity high?",
+    ],
+    tradeOffs: [
+      "Higher upfront class/interface count and mapping discipline, traded for technology portability, multi-channel reuse, and fast isolated testing.",
+      "Best ROI on core domain modules and volatile external seams; poor ROI on simple CRUD reports.",
+    ],
   },
 
   // ======================== ALGORITHMS ========================
