@@ -37,6 +37,7 @@ import { AlgorithmDiagram } from "./AlgorithmDiagram";
 import { AlgorithmsRoadmapGraph } from "./AlgorithmsRoadmapGraph";
 import { CodeBlock } from "./CodeBlock";
 import { DesignPatternDiagram } from "./DesignPatternDiagram";
+import { GenAiDiagram } from "./GenAiDiagram";
 import { SystemDesignDiagram } from "./SystemDesignDiagram";
 import { RichMessage } from "../utils/markdown";
 
@@ -462,9 +463,10 @@ export function LessonsView({
             <AlgorithmDiagram visual={activeLesson.visual} />
           )}
 
-          {/* Visual Architecture Diagram (Design Patterns & System Design) */}
+          {/* Visual Architecture Diagram (Design Patterns, System Design & GenAI) */}
           <DesignPatternDiagram lessonId={activeLesson.id} />
           <SystemDesignDiagram lessonId={activeLesson.id} />
+          <GenAiDiagram lessonId={activeLesson.id} />
 
           {/* Key Takeaways */}
           <div className="rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-5 space-y-2.5">

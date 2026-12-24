@@ -6,6 +6,7 @@ import type {
 } from "../types/interview";
 import { DESIGN_PATTERNS_QUESTIONS } from "./designPatternsQuestions";
 import { FDE_QUESTIONS, FDE_SEEDED_SRS_IDS } from "./fdeQuestions";
+import { GENAI_QUESTIONS } from "./genaiQuestions";
 import {
   DEFAULT_SEEDED_SRS_IDS as STAFF_SEEDED_SRS_IDS,
   NEW_STAFF_QUESTIONS,
@@ -111,6 +112,25 @@ export const TRACKS: TrackMeta[] = [
       "Learning Round & Rapid Debugging",
       "Enterprise AI & Dirty Data Stacks",
       "Productization & Executive Loops",
+    ],
+  },
+  {
+    id: "genai",
+    name: "GenAI & Spring AI",
+    shortName: "GenAI & Spring AI",
+    emoji: "🧠",
+    theme: "indigo",
+    isFlagship: false,
+    tagline:
+      "LLMs, Spring AI ChatClient & Advisors, Structured Outputs, pgvector RAG, MCP, Agents & Production AI Security",
+    description:
+      "End-to-end Java 21 + Spring AI 1.0+ engineering curriculum: LLM inference & streaming, ordered Advisors, prompt caching & record outputs, HNSW & hybrid pgvector search, incremental RAG ETL, durable Chat Memory, secure @Tool & MCP, bounded agentic workflows, and OWASP security/evals/OTel observability.",
+    defaultLanguage: "java",
+    corePillars: [
+      "LLM Physics & Spring AI Advisors",
+      "Prompting, Embeddings & pgvector",
+      "RAG ETL, Memory, @Tool & MCP",
+      "Agents, OWASP Security & OTel",
     ],
   },
   {
@@ -1628,6 +1648,7 @@ export const QUESTION_BANK: InterviewQuestion[] = [
   }),
   ...NEW_STAFF_QUESTIONS,
   ...FDE_QUESTIONS,
+  ...GENAI_QUESTIONS,
   ...DESIGN_PATTERNS_QUESTIONS,
 ];
 

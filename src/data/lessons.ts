@@ -4,6 +4,7 @@ import { AI_SDLC_LESSONS } from "./lessons/aiSdlcLessons";
 import { ALGORITHMS_LESSONS } from "./lessons/algorithms";
 import { DESIGN_PATTERNS_LESSONS } from "./lessons/designPatterns";
 import { FDE_LESSONS } from "./lessons/fdeLessons";
+import { GENAI_LESSONS } from "./lessons/genai";
 import { STAFF_UPGRADES_LESSONS } from "./lessons/staffUpgradesLessons";
 import { SYSTEM_DESIGN_LESSONS } from "./lessons/systemDesign";
 
@@ -709,6 +710,7 @@ export const LESSONS: Lesson[] = [
   ...AI_AGENTS_LESSONS,
   ...AI_SDLC_LESSONS,
   ...FDE_LESSONS,
+  ...GENAI_LESSONS,
   ...DESIGN_PATTERNS_LESSONS,
 ];
 
