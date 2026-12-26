@@ -67,6 +67,74 @@ export const AI_SDLC_LESSONS: Lesson[] = [
           "Automated Verification (CI & Testing): Move quality verification left into deterministic test suites, static analysis, and architecture fitness functions (ArchUnit, contract tests).",
           "PR Hygiene & Staged Rollouts: Enforce stacked small PRs, AI-assisted first-pass static/security review, and progressive delivery (feature flags, canary rollouts, auto-rollback).",
         ],
+        codeTabs: [
+          {
+            label: "GitHub Actions: PR Batch-Size & CI Gate",
+            language: "yaml",
+            title: ".github/workflows/ai-sdlc-gate.yml",
+            variant: "production",
+            snippet: `name: AI-SDLC Quality & Batch-Size Gate
+on: [pull_request]
+jobs:
+  guardrails:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Enforce Small PR Batch Size (Warn > 400 LOC, Fail > 800 LOC)
+        run: |
+          CHANGED=$(git diff --numstat origin/\${{ github.base_ref }}...HEAD | awk '{s+=$1+$2} END {print s+0}')
+          echo "Total lines changed: $CHANGED"
+          if [ "$CHANGED" -gt 800 ]; then
+            echo "::error::PR exceeds 800 LOC ($CHANGED). Split into stacked PRs to avoid review congestion."
+            exit 1
+          fi
+      - name: Deterministic Verification (Types + Unit + ArchUnit)
+        run: npm run lint && npm test`,
+          },
+          {
+            label: "DORA Rework & CFR Metrics Query",
+            language: "sql",
+            title: "dora-rework-metrics.sql",
+            variant: "default",
+            snippet: `-- Track real AI-SDLC impact: 14-day Code Churn (Rework) & Change Failure Rate
+WITH recent_deploys AS (
+  SELECT deploy_id, team_id, deployed_at, caused_incident, pr_lines_changed
+  FROM prod_deployments
+  WHERE deployed_at >= NOW() - INTERVAL '30 days'
+)
+SELECT
+  team_id,
+  COUNT(*) AS deploy_freq_30d,
+  ROUND(100.0 * AVG(CASE WHEN caused_incident THEN 1 ELSE 0 END), 2) AS cfr_pct,
+  PERCENTILE_CONT(0.90) WITHIN GROUP (ORDER BY pr_lines_changed) AS p90_pr_loc
+FROM recent_deploys
+GROUP BY team_id
+ORDER BY cfr_pct DESC;`,
+          },
+        ],
+      },
+    ],
+    glossary: [
+      {
+        term: "DORA Four Keys",
+        definition:
+          "Deployment Frequency, Lead Time for Changes, Change Failure Rate (CFR), and Failed Deployment Recovery Time.",
+      },
+      {
+        term: "Rework / Code Churn Rate",
+        definition:
+          "Percentage of newly merged lines reverted or heavily modified within 14 days—critical indicator of 'vibe-coded' AI debt.",
+      },
+      {
+        term: "Theory of Constraints",
+        definition:
+          "Improving a non-bottleneck (code typing speed) without improving the true bottleneck (PR review & CI verification) increases queue congestion.",
+      },
+      {
+        term: "Paved Road (IDP)",
+        definition:
+          "Internal Developer Platform templates, ephemeral test envs, and CI checks making the safe path the fastest path for humans and agents.",
       },
     ],
     interviewScript:
@@ -89,6 +157,19 @@ export const AI_SDLC_LESSONS: Lesson[] = [
         correctIndex: 1,
         explanation:
           "AI acts as an amplifier: faster code output stresses downstream code review and testing pipelines unless deterministic verification and small-batch practices are reinforced.",
+      },
+      {
+        question:
+          "Which pair of metrics best catches whether an AI coding rollout is silently creating fragile 'vibe-coded' technical debt?",
+        options: [
+          "Total lines of code generated + IDE license seat count",
+          "14-day Code Rework/Revert Rate + Change Failure Rate (CFR) alongside p90 PR size",
+          "Number of chat prompts per developer per day",
+          "Average commit message length",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Vanity volume metrics hide quality decay; tracking Rework Rate, CFR, and PR batch sizes exposes whether faster generation is hurting stability.",
       },
     ],
     linkedQuestionId: "aisdlc-int-dora-metrics",
@@ -160,31 +241,84 @@ export const AI_SDLC_LESSONS: Lesson[] = [
         },
       },
       {
-        heading: "2. Anatomy of an Agent-Ready Feature Spec & Contract Lock",
-        body: "Structure specs so both senior reviewers and AI coding agents can verify every requirement unambiguously:",
-        code: {
-          language: "spec",
-          snippet: `# Change Spec: Idempotent Refund API (CHG-042)
+        heading: "2. Anatomy of an Agent-Ready Feature Spec & OpenAPI Contract Lock",
+        body: "Structure specs so both senior reviewers and AI coding agents can verify every requirement unambiguously, then lock the OpenAPI 3.1 contract before backend and frontend agents run in parallel:",
+        codeTabs: [
+          {
+            label: "OpenAPI 3.1 Contract Lock (YAML)",
+            language: "yaml",
+            title: "openapi-refunds-delta.yaml",
+            variant: "production",
+            snippet: `paths:
+  /api/v1/refunds:
+    post:
+      operationId: createRefund
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderId, amountCents, reason]
+              properties:
+                orderId: { type: string, format: uuid }
+                amountCents: { type: integer, minimum: 1 }
+                reason: { type: string, enum: [DUPLICATE, DEFECTIVE, CUSTOMER_REQUEST] }
+      responses:
+        "201":
+          description: Refund created (or replayed idempotently)
+        "409":
+          description: Idempotency-Key reused with different payload hash (RFC 9457)`,
+          },
+          {
+            label: "Agent-Ready Change Spec",
+            language: "spec",
+            title: "CHG-042-refunds.spec.md",
+            variant: "default",
+            snippet: `# Change Spec: Idempotent Refund API (CHG-042)
 ## 1. Invariants (Must Never Break)
 - Double-entry ledger balance invariant: sum(debits) == sum(credits)
 - Every POST /v1/refunds MUST require Idempotency-Key header (UUID)
 - Same key + different payload hash -> HTTP 409 Conflict (RFC 9457 ProblemDetail)
 
-## 2. OpenAPI Contract Delta (Locked Before Wave 1)
-- Endpoint: POST /api/v1/refunds
-- Request DTO: { orderId: UUID, amountCents: int (>0), reason: enum }
-- Response 201: { refundId: UUID, status: "PENDING" | "COMPLETED" }
-
-## 3. Executable Acceptance Criteria
+## 2. Executable Acceptance Criteria
 - GIVEN a completed order of 5000 cents
   WHEN POST /v1/refunds is retried 3x with the same Idempotency-Key
   THEN only 1 ledger debit row is inserted and all 3 calls return identical refundId.
 - GIVEN an invalid amountCents <= 0
   THEN return 400 ProblemDetail without opening a DB transaction.
 
-## 4. Non-Goals
+## 3. Non-Goals
 - Multi-currency FX conversion (handled in CHG-049)`,
-        },
+          },
+        ],
+      },
+    ],
+    glossary: [
+      {
+        term: "Spec-Anchored Development",
+        definition:
+          "Keeping a concise, Git-versioned specification synchronized with the codebase via delta updates so future human and agent edits honor invariants.",
+      },
+      {
+        term: "OpenAPI Contract Lock",
+        definition:
+          "Finalizing the machine-readable REST schema before parallel backend/frontend coding so generated TypeScript types prevent integration drift.",
+      },
+      {
+        term: "Explicit Non-Goals",
+        definition:
+          "Boundaries written into a spec to stop coding agents from speculatively refactoring untouched modules ('scope-creep slop').",
+      },
+      {
+        term: "Adaptive S/M/L Sizing",
+        definition:
+          "Matching spec ceremony to change risk: lightweight checklists for small fixes, full specs + contract locks for medium/large features.",
       },
     ],
     interviewScript:
@@ -207,6 +341,19 @@ export const AI_SDLC_LESSONS: Lesson[] = [
         correctIndex: 1,
         explanation:
           "In Spec-First, the spec drives initial code generation and may be discarded; in Spec-Anchored, the spec remains versioned and updated in sync with the codebase.",
+      },
+      {
+        question:
+          "Why does locking an OpenAPI 3.1 contract before implementation accelerate parallel backend (Spring Boot) and frontend (React/TS) coding agents?",
+        options: [
+          "OpenAPI replaces the need for backend unit tests",
+          "Both agents generate and validate against the exact same typed DTO/error contract in parallel, eliminating field-name and nullability drift",
+          "OpenAPI automatically deploys Kubernetes pods",
+          "It lets frontend agents skip TypeScript compilation",
+        ],
+        correctIndex: 1,
+        explanation:
+          "A locked contract provides a deterministic single source of truth so generated TypeScript types and Spring DTOs stay 100% aligned.",
       },
     ],
     linkedQuestionId: "aisdlc-adv-spec-driven-dev",
@@ -276,11 +423,15 @@ export const AI_SDLC_LESSONS: Lesson[] = [
         },
       },
       {
-        heading: "2. Example: Java ArchUnit Fitness Function Stopping Agent Drift",
-        body: "A single 12-line ArchUnit test permanently enforces layered boundaries across every human and AI-generated PR:",
-        code: {
-          language: "java",
-          snippet: `@AnalyzeClasses(packages = "com.caliber.billing")
+        heading: "2. Permanent Structural Guards: Java ArchUnit & TypeScript ESLint",
+        body: "Encode architectural invariants directly into CI fitness functions so neither humans nor coding agents can ever merge a regression:",
+        codeTabs: [
+          {
+            label: "Java: ArchUnit Fitness Test",
+            language: "java",
+            title: "ArchitectureGuardTest.java",
+            variant: "production",
+            snippet: `@AnalyzeClasses(packages = "com.caliber.billing")
 class ArchitectureGuardTest {
 
   @ArchTest
@@ -295,8 +446,63 @@ class ArchitectureGuardTest {
       noFields()
           .should().beAnnotatedWith(Autowired.class)
           .because("Use constructor injection for immutability and clean unit testing.");
+
+  @ArchTest
+  static final ArchRule no_cyclic_module_dependencies =
+      slices().matching("com.caliber.(*)..")
+          .should().beFreeOfCycles();
 }`,
+          },
+          {
+            label: "TypeScript: ESLint Contract Guard",
+            language: "typescript",
+            title: "eslint.config.ts",
+            variant: "default",
+            snippet: `// Block UI components from hand-fetching raw URLs or bypassing generated API clients
+export default [
+  {
+    files: ["src/components/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        {
+          name: "fetch",
+          message: "Use the typed openapi-fetch client from src/api/client instead of raw fetch().",
         },
+      ],
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: ["../server/*", "**/generated/internal/*"],
+        },
+      ],
+    },
+  },
+];`,
+          },
+        ],
+      },
+    ],
+    glossary: [
+      {
+        term: "Harness Engineering",
+        definition:
+          "Designing the surrounding context, deterministic tools, linters, and verification loops that make probabilistic coding agents reliably safe.",
+      },
+      {
+        term: "Architecture Fitness Function",
+        definition:
+          "An automated test (e.g., ArchUnit, ESLint boundary rule, OpenAPI diff) that fails CI whenever architectural invariants drift.",
+      },
+      {
+        term: "Agentic Slice TDD",
+        definition:
+          "Requiring coding agents to observe a real failing test (RED) before writing minimal passing code (GREEN) and refactoring.",
+      },
+      {
+        term: "Fresh Verification Gate",
+        definition:
+          "Never trusting a prior test run or agent claim—always executing fresh build/lint/test commands against the final git diff.",
       },
     ],
     interviewScript:
@@ -319,6 +525,19 @@ class ArchitectureGuardTest {
         correctIndex: 1,
         explanation:
           "Encoding architectural invariants as deterministic fitness functions (ArchUnit + CI) makes violations impossible to merge regardless of which human or agent wrote the code.",
+      },
+      {
+        question:
+          "Why does Pragmatic Slice TDD (`RED → GREEN → REFACTOR`) dramatically improve reliability when working with coding agents?",
+        options: [
+          "It lets agents skip running the compiler",
+          "Verifying a real failing test first prevents tautological mocked-out tests and anchors probabilistic generation to an objective pass/fail oracle",
+          "It doubles the number of tokens per prompt",
+          "It eliminates the need for code review",
+        ],
+        correctIndex: 1,
+        explanation:
+          "When agents write tests *after* code, they often test their own buggy assumptions. Observing a genuine RED failure first proves the test actually guards the requirement.",
       },
     ],
     linkedQuestionId: "aisdlc-adv-harness-tdd",
@@ -399,6 +618,64 @@ class ArchitectureGuardTest {
             ],
           ],
         },
+        codeTabs: [
+          {
+            label: "Enterprise AI Governance Policy (YAML)",
+            language: "yaml",
+            title: "ai-governance-policy.yaml",
+            variant: "production",
+            snippet: `# Risk-Tiered AI-SDLC Governance Policy (Enforced in CI + LLM Gateway)
+gateway:
+  zero_data_retention: true
+  pii_secret_redaction: enabled
+  monthly_budget_cap_usd: 15000
+
+risk_zones:
+  green_zone:
+    paths: ["src/tests/**", "docs/**", "src/ui/components/**"]
+    review_requirement: "1 peer + automated CI/ArchUnit gate"
+  yellow_zone:
+    paths: ["src/services/**", "src/api/**"]
+    review_requirement: "1 senior engineer + contract & integration tests"
+  red_zone:
+    paths: ["src/security/**", "src/crypto/**", "db/migrations/**"]
+    review_requirement: "Mandatory Staff+ & Security sign-off; no autonomous merge"`,
+          },
+          {
+            label: "Principal ADR Template (Markdown)",
+            language: "markdown",
+            title: "ADR-014-zdr-ai-gateway.md",
+            variant: "default",
+            snippet: `# ADR-014: Route All Engineering AI Traffic Through Enterprise ZDR Gateway
+- **Status:** Accepted | **Reversibility:** Two-Way Door (provider-agnostic adapter)
+- **Context:** 42% of engineers use personal AI accounts (Shadow AI); SOC2 audit blocks unlogged code egress.
+- **Decision:** Deploy internal OpenAI/Vertex ZDR gateway with SSO, secret redaction, and per-team budgets.
+- **Rejected Alternative:** Blanket AI ban — rejected because it accelerates Shadow AI and hurts hiring/velocity.
+- **Success Metrics (90d):** >80% paved-road adoption, 0 secret-leak incidents, -20% PR lead time, flat CFR.`,
+          },
+        ],
+      },
+    ],
+    glossary: [
+      {
+        term: "Zero-Data-Retention (ZDR)",
+        definition:
+          "Enterprise LLM contract guaranteeing prompts and completions are never logged by the vendor or used for model training.",
+      },
+      {
+        term: "Shadow AI",
+        definition:
+          "Unsanctioned use of consumer AI accounts for proprietary company code, typically triggered by overly restrictive bans without a paved road.",
+      },
+      {
+        term: "One-Way vs. Two-Way Door",
+        definition:
+          "Decision-reversibility framework: invest heavy RFC rigor on hard-to-reverse choices (DB schemas, public APIs) and move fast on reversible adapters.",
+      },
+      {
+        term: "Risk-Tiered Review Zones",
+        definition:
+          "Classifying repo paths into Green (standard PR), Yellow (senior + integration tests), and Red (auth/crypto/migrations requiring Staff+ sign-off).",
       },
     ],
     interviewScript:
@@ -421,6 +698,19 @@ class ArchitectureGuardTest {
         correctIndex: 1,
         explanation:
           "Providing a secure, fast, enterprise-governed paved road (ZDR gateway + vetted tools + CI guardrails) eliminates Shadow AI while giving security teams full visibility.",
+      },
+      {
+        question:
+          "In a Principal Architecture Defense, how does framing a choice as a 'One-Way vs. Two-Way Door' strengthen your RFC?",
+        options: [
+          "It avoids discussing any rejected alternatives",
+          "It shows proportionate rigor—investing deep alignment on irreversible commitments (public contracts, schemas) while keeping model vendors behind swappable two-way adapters",
+          "It guarantees zero technical debt forever",
+          "It removes the need for rollback plans",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Principal panels reward calibrated risk management: locking irreversible boundaries carefully while avoiding over-engineering easily reversible choices.",
       },
     ],
     linkedQuestionId: "aisdlc-adv-rfc-org-rollout",

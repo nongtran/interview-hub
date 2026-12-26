@@ -85,6 +85,82 @@ export const FDE_LESSONS: Lesson[] = [
           title: "The #1 Decomp Failure Mode: Boiling the Ocean",
           body: "Candidates who propose 'First we build an enterprise-wide data lake unifying all 14 EHR/ERP systems over 6 months' fail FDE loops immediately. FDEs ship a narrow vertical slice end-to-end in 4 weeks, prove measurable value, and earn the trust to expand.",
         },
+        codeTabs: [
+          {
+            label: "4-Week V1: Entity Resolution Pipeline (Python)",
+            language: "python",
+            title: "med_reconciliation_v1.py",
+            variant: "production",
+            snippet: `from dataclasses import dataclass
+from typing import Optional
+
+@dataclass(frozen=True)
+class MedDiscrepancy:
+    patient_mrn: str
+    drug_rxnorm: str
+    severity: str
+    ehr_dose: Optional[str]
+    pharmacy_dose: Optional[str]
+
+def reconcile_discharge_meds(ehr_orders: list[dict], pharm_fills: list[dict]) -> list[MedDiscrepancy]:
+    """4-Week V1 Wedge: join ONLY the 2 mandatory systems (EHR + Pharmacy) on normalized RxNorm."""
+    pharm_by_key = {
+        (row["mrn"].strip().upper(), row["rxnorm_code"]): row["dose_mg"]
+        for row in pharm_fills if row.get("rxnorm_code")
+    }
+    alerts: list[MedDiscrepancy] = []
+    for order in ehr_orders:
+        key = (order["mrn"].strip().upper(), order["rxnorm_code"])
+        filled_dose = pharm_by_key.get(key)
+        if order["high_alert"] and filled_dose != order["dose_mg"]:
+            alerts.append(MedDiscrepancy(
+                patient_mrn=key[0],
+                drug_rxnorm=key[1],
+                severity="HIGH_ALERT_MISMATCH",
+                ehr_dose=order["dose_mg"],
+                pharmacy_dose=filled_dose,
+            ))
+    return alerts`,
+          },
+          {
+            label: "Actionable Write-Back Audit Table (SQL)",
+            language: "sql",
+            title: "reconciliation_actions.sql",
+            variant: "default",
+            snippet: `-- Close the operational loop: capture clinician overrides & measure KPI delta
+CREATE TABLE med_reconciliation_actions (
+  action_id       UUID PRIMARY KEY,
+  patient_mrn     VARCHAR(32) NOT NULL,
+  rxnorm_code     VARCHAR(32) NOT NULL,
+  decision        VARCHAR(24) NOT NULL CHECK (decision IN ('CONFIRMED_FIX', 'FALSE_POSITIVE', 'DEFERRED')),
+  clinician_id    VARCHAR(64) NOT NULL,
+  minutes_saved   NUMERIC(5,1),
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);`,
+          },
+        ],
+      },
+    ],
+    glossary: [
+      {
+        term: "MECE Decomposition",
+        definition:
+          "Mutually Exclusive, Collectively Exhaustive breakdown of an operational problem into non-overlapping root-cause branches.",
+      },
+      {
+        term: "4-Week Vertical Slice V1",
+        definition:
+          "Shipping an end-to-end actionable workflow over just the 2 essential source systems on real customer data to prove a measurable KPI delta.",
+      },
+      {
+        term: "Operational Write-Back",
+        definition:
+          "Closing the loop by persisting operator decisions back into systems of record rather than building passive read-only BI dashboards.",
+      },
+      {
+        term: "Ontology / Entity Resolution",
+        definition:
+          "Mapping fragmented, dirty identifiers across legacy systems (EHR, ERP, CSVs) into canonical, typed business objects with lineage.",
       },
     ],
     interviewScript:
@@ -244,6 +320,28 @@ export async function fetchAllCustomerRecords(
         },
       },
     ],
+    glossary: [
+      {
+        term: "HTTP 200 Envelope Error",
+        definition:
+          "Legacy API anti-pattern returning HTTP 200 OK while embedding `{ status: 'ERR' }` inside the JSON body—breaks naive `res.ok` checks.",
+      },
+      {
+        term: "Schema Drift Guard",
+        definition:
+          "Runtime boundary validation (Zod / Pydantic) failing loudly with diagnostic issues when an undocumented upstream field changes type.",
+      },
+      {
+        term: "Cursor Loop Guard",
+        definition:
+          "Tracking `seenCursors` in a `Set` to detect buggy APIs that repeat pagination cursors and would otherwise trigger infinite loops.",
+      },
+      {
+        term: "Hypothesis-Driven Debugging",
+        definition:
+          "Explicitly stating expected vs. observed runtime behavior aloud before each edit rather than making blind trial-and-error changes.",
+      },
+    ],
     interviewScript:
       "When dropped into an unfamiliar codebase or undocumented API, I spend the first few minutes mapping entry points, types, and tests rather than guessing. Then I run a minimal reproduction to observe ground-truth runtime behavior, explicitly narrating whenever reality diverges from docs. Once the core bug or DSL extension is verified with a regression test, I harden the boundary with timeouts, jittered retries, cursor-loop guards, and strict schema validation so silent data loss can't hit production.",
     interviewPitfalls: [
@@ -356,23 +454,88 @@ export async function fetchAllCustomerRecords(
         },
       },
       {
-        heading: "2. Handling Air-Gapped VPCs, Rate Limits & Late-Arriving Legacy Data",
-        body: "Two realities blindside candidates in Staff FDE interviews: air-gapped network boundaries and non-deterministic enterprise batch feeds.",
-        code: {
-          language: "architecture",
-          snippet: `[Air-Gapped Customer VPC (No Public Internet Egress)]
+        heading: "2. Handling Air-Gapped VPCs, Rate Limits & HITL Confidence Routing",
+        body: "Two realities blindside candidates in Staff FDE interviews: air-gapped network boundaries (zero internet egress) and deterministic ACL + HITL confidence routing when enterprise LLMs hit ambiguity or 429 spikes.",
+        codeTabs: [
+          {
+            label: "VPC ACL-Filtered AI + HITL Router (TS)",
+            language: "typescript",
+            title: "enterprise-ai-gateway.ts",
+            variant: "production",
+            snippet: `export interface ClaimDecision {
+  status: "AUTO_APPROVED" | "ROUTED_TO_HITL";
+  confidence: number;
+  citations: string[];
+}
+
+export async function evaluateEnterpriseClaim(
+  user: { id: string; deptAcls: string[] },
+  claimId: string
+): Promise<ClaimDecision> {
+  // 1. Pre-filter vector + SQL retrieval by invoking user's exact ACL groups
+  const evidence = await privateVectorDb.hybridSearch({
+    query: \`claim policy rules for \${claimId}\`,
+    aclFilter: { allowedGroups: user.deptAcls }, // Zero cross-department leakage!
+    topK: 8,
+  });
+
+  // 2. Call VPC-private LLM endpoint via PrivateLink with timeout + 429 fallback
+  const result = await vpcPrivateLlm.extractStructured({
+    endpoint: process.env.PRIVATE_LINK_LLM_URL!,
+    evidence,
+    timeoutMs: 6000,
+    fallbackModel: "private-small-classifier",
+  });
+
+  // 3. Deterministic HITL gate: low confidence or high dollar amount -> SME queue
+  if (result.confidence < 0.92 || result.amountUsd > 10_000) {
+    await hitlQueue.enqueue({ claimId, draft: result, citations: evidence.map((e) => e.docId) });
+    return { status: "ROUTED_TO_HITL", confidence: result.confidence, citations: result.citations };
+  }
+  return { status: "AUTO_APPROVED", confidence: result.confidence, citations: result.citations };
+}`,
+          },
+          {
+            label: "Air-Gapped VPC Topology",
+            language: "architecture",
+            title: "air-gapped-vpc-flow",
+            variant: "default",
+            snippet: `[Air-Gapped Customer VPC (No Public Internet Egress)]
   |-- Ingestion: SAP CDC + SFTP CSV (UTF-8/Latin1 sanitize + Dead-Letter Quarantine)
   |              -> Canonical Ontology Tables (Watermarked Idempotent Upsert)
   |-- Inference: PrivateLink -> VPC-Hosted Endpoint (OpenAI Azure Private / Bedrock / vLLM)
   |              + Token-Bucket Rate Limiter + Priority Queue (Interactive > Batch)
   |              + Circuit Breaker -> Fallback to Smaller Model / Human Queue on 429
   |-- Governance: CMEK KMS Keys | Zero Data Retention | Immutable Audit Log -> Customer SIEM`,
-        },
+          },
+        ],
         callout: {
           type: "example",
           title: "Real-World AI FDE Eval Rule: Build the Customer Golden Set in Week 2",
           body: "Never trust generic public benchmarks (MMLU/HumanEval). Sit with 2 customer SMEs in Week 2 to label 100 real messy edge cases (scanned tables, contradictory ERP codes, out-of-policy claims). Run that golden suite in CI before every prompt or model update.",
         },
+      },
+    ],
+    glossary: [
+      {
+        term: "ACL Pre-Filtering",
+        definition:
+          "Enforcing document-level user/group permissions inside the search index query BEFORE top-k ranking so unauthorized chunks never enter the prompt.",
+      },
+      {
+        term: "CMEK (Customer-Managed Encryption Keys)",
+        definition:
+          "Enterprise compliance control where the customer retains KMS key custody and instant revocation rights over stored embeddings and logs.",
+      },
+      {
+        term: "Customer Golden Eval Set",
+        definition:
+          "100–300 real, SME-labeled edge cases from the customer's actual ERP/EHR data used as a CI release gate.",
+      },
+      {
+        term: "Watermarked Idempotent Upsert",
+        definition:
+          "Ingestion pattern keyed by `(source_system, natural_key, effective_ts)` that handles late-arriving mainframe CSV replays without duplicates.",
       },
     ],
     interviewScript:
@@ -494,6 +657,70 @@ export async function fetchAllCustomerRecords(
           "3. Apply the Productization Gate: Require either (a) clear 3-customer market repeatability for Core roadmap funding, OR (b) explicit time-boxed commercial pricing + sunset clause for true single-tenant edge adapters.",
           "4. Publish Shared FDE <-> Core RFCs: Pair one Staff FDE with one Core Staff Engineer each quarter as 'Graduation Captains' responsible for converting top field friction into durable platform SDKs.",
         ],
+        codeTabs: [
+          {
+            label: "Anti-Pattern: Hardcoded Core Fork",
+            language: "typescript",
+            title: "core-fork-trap.ts",
+            variant: "anti-pattern",
+            snippet: `// CONSULTING TRAP: Customer-specific quirks hardcoded inside Core Platform!
+export function evaluateApproval(tenantId: string, invoice: Invoice): boolean {
+  if (tenantId === "acme-bank") {
+    return invoice.amount < 5000 || invoice.legacySapFlag === "X9";
+  } else if (tenantId === "globex-health") {
+    return invoice.wardCode !== "ICU" && invoice.vpSigned;
+  }
+  // Every new logo adds fragile branches and breaks core upgrades!
+  return invoice.amount < 1000;
+}`,
+          },
+          {
+            label: "Production: Core Extension SDK Primitive",
+            language: "typescript",
+            title: "approval-policy-sdk.ts",
+            variant: "production",
+            snippet: `// PRODUCTIZED CORE PRIMITIVE: Declarative extension boundary + versioned SDK
+export interface ApprovalPolicyExtension {
+  readonly policyVersion: string;
+  evaluate(ctx: { tenantId: string; invoice: CanonicalInvoice }): Promise<{
+    decision: "APPROVE" | "REQUIRE_ESCALATION";
+    reasonCode: string;
+  }>;
+}
+
+// Core engine stays 100% tenant-agnostic; field FDEs plug in isolated, testable adapters
+export class CoreApprovalEngine {
+  constructor(private readonly registry: Map<string, ApprovalPolicyExtension>) {}
+
+  async run(tenantId: string, invoice: CanonicalInvoice) {
+    const ext = this.registry.get(tenantId) ?? DEFAULT_POLICY;
+    return ext.evaluate({ tenantId, invoice });
+  }
+}`,
+          },
+        ],
+      },
+    ],
+    glossary: [
+      {
+        term: "Two-Way Product Loop",
+        definition:
+          "Operating model where FDEs discover real operational primitives in the field and Core Product generalizes them into reusable platform APIs.",
+      },
+      {
+        term: "Rule of 2–3 Signals",
+        definition:
+          "Isolating Customer 1's solution at the edge and promoting it into Core Product only once Customers 2–3 confirm the same underlying primitive.",
+      },
+      {
+        term: "Consulting Trap",
+        definition:
+          "Failure mode where an FDE org maintains dozens of divergent customer forks, collapsing software gross margins into services margins.",
+      },
+      {
+        term: "Fork Graduation SLA",
+        definition:
+          "Commitment to migrate early pilot accounts off bespoke field scripts onto the newly shipped Core primitive within one quarter.",
       },
     ],
     interviewScript:
