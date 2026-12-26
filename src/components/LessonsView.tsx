@@ -11,6 +11,7 @@ import {
   Loader2,
   MessageSquareQuote,
   Play,
+  RotateCcw,
   Send,
   Sparkles,
 } from "lucide-react";
@@ -35,11 +36,12 @@ import type {
 } from "../types/interview";
 import { AlgorithmDiagram } from "./AlgorithmDiagram";
 import { AlgorithmsRoadmapGraph } from "./AlgorithmsRoadmapGraph";
-import { CodeBlock } from "./CodeBlock";
+import { CodeBlock, CodeTabs } from "./CodeBlock";
 import { DesignPatternDiagram } from "./DesignPatternDiagram";
 import { GenAiDiagram } from "./GenAiDiagram";
+import { LessonDiagram } from "./LessonDiagram";
 import { SystemDesignDiagram } from "./SystemDesignDiagram";
-import { RichMessage } from "../utils/markdown";
+import { InlineMarkdown, RichMessage } from "../utils/markdown";
 
 interface LessonsViewProps {
   initialTrack: TrackId;
@@ -399,7 +401,7 @@ export function LessonsView({
               {activeLesson.subtitle}
             </p>
             <p className="text-sm sm:text-[15px] text-slate-700 dark:text-slate-200 leading-relaxed pt-1">
-              {activeLesson.summary}
+              <InlineMarkdown text={activeLesson.summary} />
             </p>
 
             {/* DAG Prerequisites Chips (Algorithms Track) */}
@@ -439,7 +441,9 @@ export function LessonsView({
                 </h3>
                 <ul className="space-y-1.5 text-sm text-slate-700 dark:text-slate-200 list-disc pl-4 marker:text-emerald-500">
                   {activeLesson.learningObjectives.map((obj, idx) => (
-                    <li key={idx}>{obj}</li>
+                    <li key={idx}>
+                      <InlineMarkdown text={obj} />
+                    </li>
                   ))}
                 </ul>
               </div>
@@ -453,7 +457,7 @@ export function LessonsView({
                 First-Principles Intuition: {activeLesson.intuition.title}
               </div>
               <p className="text-sm text-indigo-950 dark:text-indigo-100 leading-relaxed">
-                {activeLesson.intuition.body}
+                <InlineMarkdown text={activeLesson.intuition.body} />
               </p>
             </div>
           )}
@@ -463,10 +467,11 @@ export function LessonsView({
             <AlgorithmDiagram visual={activeLesson.visual} />
           )}
 
-          {/* Visual Architecture Diagram (Design Patterns, System Design & GenAI) */}
+          {/* Visual Architecture Diagram (All Tracks) */}
           <DesignPatternDiagram lessonId={activeLesson.id} />
           <SystemDesignDiagram lessonId={activeLesson.id} />
           <GenAiDiagram lessonId={activeLesson.id} />
+          <LessonDiagram diagramId={activeLesson.id} />
 
           {/* Key Takeaways */}
           <div className="rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-5 space-y-2.5">
@@ -478,28 +483,64 @@ export function LessonsView({
               {activeLesson.keyTakeaways.map((point, idx) => (
                 <li key={idx} className="flex items-start gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                  <span className="leading-relaxed">{point}</span>
+                  <span className="leading-relaxed">
+                    <InlineMarkdown text={point} />
+                  </span>
                 </li>
               ))}
             </ul>
           </div>
 
+          {/* Compact Section Jump Pills (3+ Sections) */}
+          {activeLesson.sections.length >= 3 && (
+            <nav
+              aria-label="Lesson sections"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">
+                Jump to:
+              </span>
+              {activeLesson.sections.map((sec, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    document
+                      .getElementById(`lesson-section-${idx}`)
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 border border-slate-200 dark:border-slate-700 hover:border-emerald-400 text-[11px] font-bold text-slate-700 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-300 transition cursor-pointer"
+                >
+                  {sec.heading}
+                </button>
+              ))}
+            </nav>
+          )}
+
           {/* Main Sections */}
           <div className="space-y-6">
             {activeLesson.sections.map((section, idx) => (
-              <section key={idx} className="space-y-3">
+              <section
+                key={idx}
+                id={`lesson-section-${idx}`}
+                className="space-y-3 scroll-mt-6"
+              >
                 <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
                   {section.heading}
                 </h3>
                 <p className="text-sm sm:text-[15px] text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
-                  {section.body}
+                  <InlineMarkdown text={section.body} />
                 </p>
+
+                {section.diagramId && (
+                  <LessonDiagram diagramId={section.diagramId} compact />
+                )}
 
                 {section.steps && section.steps.length > 0 && (
                   <ol className="space-y-2 pl-5 list-decimal text-sm text-slate-700 dark:text-slate-200">
                     {section.steps.map((step, sIdx) => (
                       <li key={sIdx} className="leading-relaxed pl-1">
-                        {step}
+                        <InlineMarkdown text={step} />
                       </li>
                     ))}
                   </ol>
@@ -509,7 +550,7 @@ export function LessonsView({
                   <div className="overflow-x-auto rounded-xl border-2 border-slate-200 dark:border-slate-800">
                     {section.table.caption && (
                       <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-xs font-extrabold text-slate-600 dark:text-slate-300">
-                        {section.table.caption}
+                        <InlineMarkdown text={section.table.caption} />
                       </div>
                     )}
                     <table className="w-full text-left border-collapse text-xs sm:text-sm">
@@ -540,7 +581,7 @@ export function LessonsView({
                                     : ""
                                 }`}
                               >
-                                {cell}
+                                <InlineMarkdown text={cell} />
                               </td>
                             ))}
                           </tr>
@@ -548,6 +589,10 @@ export function LessonsView({
                       </tbody>
                     </table>
                   </div>
+                )}
+
+                {section.codeTabs && section.codeTabs.length > 0 && (
+                  <CodeTabs tabs={section.codeTabs} />
                 )}
 
                 {section.code && (
@@ -567,10 +612,10 @@ export function LessonsView({
                     }`}
                   >
                     <div className="text-xs font-extrabold uppercase tracking-wider">
-                      {section.callout.title}
+                      <InlineMarkdown text={section.callout.title} />
                     </div>
                     <p className="leading-relaxed text-xs sm:text-sm">
-                      {section.callout.body}
+                      <InlineMarkdown text={section.callout.body} />
                     </p>
                   </div>
                 )}
@@ -591,10 +636,10 @@ export function LessonsView({
                     className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3 space-y-1"
                   >
                     <dt className="text-xs font-extrabold text-slate-900 dark:text-white">
-                      {item.term}
+                      <InlineMarkdown text={item.term} />
                     </dt>
                     <dd className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                      {item.definition}
+                      <InlineMarkdown text={item.definition} />
                     </dd>
                   </div>
                 ))}
@@ -610,7 +655,7 @@ export function LessonsView({
                 30-Second Staff+ Interview Script (Say This Aloud)
               </div>
               <p className="text-sm leading-relaxed text-slate-200 italic">
-                &ldquo;{activeLesson.interviewScript}&rdquo;
+                &ldquo;<InlineMarkdown text={activeLesson.interviewScript} />&rdquo;
               </p>
             </div>
           )}
@@ -624,7 +669,9 @@ export function LessonsView({
               </h3>
               <ul className="space-y-1.5 text-sm text-rose-950 dark:text-rose-100 list-disc pl-4">
                 {activeLesson.interviewPitfalls.map((p, idx) => (
-                  <li key={idx}>{p}</li>
+                  <li key={idx}>
+                    <InlineMarkdown text={p} />
+                  </li>
                 ))}
               </ul>
             </div>
@@ -633,10 +680,33 @@ export function LessonsView({
           {/* Quick Check Quiz */}
           {activeLesson.quickCheck.length > 0 && (
             <div className="space-y-4 pt-4 border-t-2 border-slate-100 dark:border-slate-800">
-              <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-emerald-500" />
-                Concept Quick Check
-              </h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-emerald-500" />
+                  Concept Quick Check
+                </h3>
+                {activeLesson.quickCheck.some(
+                  (_, qIdx) =>
+                    quizAnswers[`${activeLesson.id}:${qIdx}`] !== undefined
+                ) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuizAnswers((prev) => {
+                        const next = { ...prev };
+                        activeLesson.quickCheck.forEach((_, qIdx) => {
+                          delete next[`${activeLesson.id}:${qIdx}`];
+                        });
+                        return next;
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Reset Quiz
+                  </button>
+                )}
+              </div>
               {activeLesson.quickCheck.map((q, qIdx) => {
                 const key = `${activeLesson.id}:${qIdx}`;
                 const picked = quizAnswers[key];
@@ -647,7 +717,7 @@ export function LessonsView({
                     className="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 p-4 space-y-3"
                   >
                     <p className="text-sm font-extrabold text-slate-900 dark:text-white">
-                      {qIdx + 1}. {q.question}
+                      {qIdx + 1}. <InlineMarkdown text={q.question} />
                     </p>
                     <div className="grid grid-cols-1 gap-2">
                       {q.options.map((opt, optIdx) => {
@@ -677,14 +747,14 @@ export function LessonsView({
                             }
                             className={`p-3 rounded-xl border-2 text-left text-xs sm:text-sm font-bold transition cursor-pointer ${cls}`}
                           >
-                            {opt}
+                            <InlineMarkdown text={opt} />
                           </button>
                         );
                       })}
                     </div>
                     {answered && (
                       <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        💡 {q.explanation}
+                        💡 <InlineMarkdown text={q.explanation} />
                       </p>
                     )}
                   </div>

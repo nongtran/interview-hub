@@ -156,6 +156,46 @@ const LANGUAGE_META: Record<string, LanguageMeta> = {
     prismLang: "json",
     badgeClass: "bg-teal-500/15 text-teal-300 border-teal-500/30",
   },
+  dockerfile: {
+    label: "Dockerfile",
+    prismLang: "docker",
+    badgeClass: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+  },
+  docker: {
+    label: "Dockerfile",
+    prismLang: "docker",
+    badgeClass: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+  },
+  lua: {
+    label: "Lua",
+    prismLang: "lua",
+    badgeClass: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30",
+  },
+  promql: {
+    label: "PromQL",
+    prismLang: "promql",
+    badgeClass: "bg-orange-500/15 text-orange-300 border-orange-500/30",
+  },
+  nginx: {
+    label: "NGINX",
+    prismLang: "nginx",
+    badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+  },
+  markdown: {
+    label: "Markdown",
+    prismLang: "markdown",
+    badgeClass: "bg-slate-500/20 text-slate-300 border-slate-500/30",
+  },
+  md: {
+    label: "Markdown",
+    prismLang: "markdown",
+    badgeClass: "bg-slate-500/20 text-slate-300 border-slate-500/30",
+  },
+  properties: {
+    label: "Properties",
+    prismLang: "properties",
+    badgeClass: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+  },
   architecture: {
     label: "Architecture",
     prismLang: "architecture",
@@ -321,7 +361,7 @@ export function CodeBlock({
               {title}
             </span>
           )}
-          <span className="hidden sm:inline text-[11px] font-mono text-slate-500 tabular-nums">
+          <span className="hidden sm:inline text-[11px] font-mono text-slate-500 tabular-nums whitespace-nowrap shrink-0">
             {lines.length} {lines.length === 1 ? "line" : "lines"}
           </span>
         </div>
@@ -423,6 +463,80 @@ export function CodeBlock({
           )}
         </Highlight>
       )}
+    </div>
+  );
+}
+
+export interface CodeTabItem {
+  label: string;
+  language: string;
+  title?: string;
+  variant?: "default" | "anti-pattern" | "production";
+  snippet: string;
+}
+
+export function CodeTabs({
+  tabs,
+  className = "",
+}: {
+  tabs: CodeTabItem[];
+  className?: string;
+}) {
+  const [activeIdx, setActiveIdx] = useState(0);
+  if (!tabs.length) return null;
+  const safeIdx = activeIdx < tabs.length ? activeIdx : 0;
+  const current = tabs[safeIdx];
+
+  return (
+    <div className={`my-3 space-y-1.5 ${className}`}>
+      <div
+        role="tablist"
+        aria-label="Code example variants"
+        className="flex flex-wrap items-center gap-1.5"
+      >
+        {tabs.map((tab, idx) => {
+          const isActive = idx === safeIdx;
+          const variant = tab.variant || "default";
+          let activeCls =
+            "bg-slate-900 dark:bg-sky-500/20 text-white dark:text-sky-200 border-slate-900 dark:border-sky-500/60";
+          let idleCls =
+            "bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400";
+
+          if (variant === "anti-pattern") {
+            activeCls =
+              "bg-rose-600 dark:bg-rose-500/25 text-white dark:text-rose-200 border-rose-700 dark:border-rose-500/60";
+            idleCls =
+              "bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900 hover:border-rose-400";
+          } else if (variant === "production") {
+            activeCls =
+              "bg-emerald-600 dark:bg-emerald-500/25 text-white dark:text-emerald-200 border-emerald-700 dark:border-emerald-500/60";
+            idleCls =
+              "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900 hover:border-emerald-400";
+          }
+
+          return (
+            <button
+              key={idx}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveIdx(idx)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold border transition cursor-pointer ${
+                isActive ? activeCls : idleCls
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <CodeBlock
+        code={current.snippet}
+        language={current.language}
+        title={current.title}
+        className="!my-0"
+      />
     </div>
   );
 }

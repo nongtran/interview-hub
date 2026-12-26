@@ -1,6 +1,7 @@
 import React from "react";
 import { Eye } from "lucide-react";
 import type { AlgorithmVisualId, LessonVisual } from "../data/lessons";
+import { DiagramFrame } from "./diagrams/DiagramFrame";
 
 interface AlgorithmDiagramProps {
   visual: LessonVisual;
@@ -1044,15 +1045,15 @@ function renderVisualBody(id: AlgorithmVisualId): React.ReactNode {
 
 export function AlgorithmDiagram({ visual }: AlgorithmDiagramProps) {
   return (
-    <figure className="rounded-2xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/70 overflow-hidden shadow-xs">
-      <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-slate-50 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800">
-        <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-400">
-          <Eye className="w-4 h-4 shrink-0" />
-          <span>Visual Mental Model • {visual.title}</span>
-        </div>
-      </div>
-
-      <div className="p-3 sm:p-4 overflow-x-auto">
+    <DiagramFrame
+      resetKey={visual.id}
+      eyebrow="Visual Mental Model"
+      title={visual.title}
+      caption={visual.caption}
+      accent="sky"
+      surface="adaptive"
+      icon={<Eye className="w-4 h-4 text-sky-600 dark:text-sky-400" />}
+      renderSvg={() => (
         <svg
           viewBox="0 0 720 260"
           role="img"
@@ -1062,11 +1063,7 @@ export function AlgorithmDiagram({ visual }: AlgorithmDiagramProps) {
           <SharedDefs />
           {renderVisualBody(visual.id)}
         </svg>
-      </div>
-
-      <figcaption className="px-4 py-2.5 bg-slate-50/80 dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-        {visual.caption}
-      </figcaption>
-    </figure>
+      )}
+    />
   );
 }

@@ -57,12 +57,16 @@ function renderInline(text: string): React.ReactNode[] {
           key={idx}
           className="font-semibold text-slate-900 dark:text-white"
         >
-          {token.slice(2, -2)}
+          {renderInline(token.slice(2, -2))}
         </strong>
       );
     }
     return <React.Fragment key={idx}>{token}</React.Fragment>;
   });
+}
+
+export function InlineMarkdown({ text }: { text: string }) {
+  return <>{renderInline(text)}</>;
 }
 
 export function RichMessage({ content }: { content: string }) {
