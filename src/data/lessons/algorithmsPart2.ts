@@ -642,6 +642,11 @@ private boolean canFinish(int[] jobs, int workers, long limit) {
       {
         heading: "2. Top-Down BST Validation & Level-Order BFS",
         body: "Use `long` bounds (`Long.MIN_VALUE`, `Long.MAX_VALUE`) when validating BST nodes so `Integer.MIN_VALUE` and `Integer.MAX_VALUE` node values are handled cleanly without boundary bugs.",
+        callout: {
+          type: "example",
+          title: "Dry-Run: Why Local Parent-Child Comparison Fails BST Validation",
+          body: "Consider `root=5`, `root.right=7`, `root.right.left=4`. Locally `4 < 7` looks valid, yet `4` sits in the right subtree of `5` (`4 <= 5` violates BST!). Passing `(min=5, max=7)` top-down catches `4 <= min` immediately in O(1).",
+        },
         code: {
           language: "java",
           title: "ValidateBstAndBfs.java",

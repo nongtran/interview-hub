@@ -364,6 +364,15 @@ public record NotExpr(RuleExpr inner) implements RuleExpr {
       {
         heading: "3. Real-World JDK / Spring Usage & Trade-Offs",
         body: "In the JDK, `java.util.regex.Pattern` compiles regex syntax into an internal AST of `Node` objects and interprets it against strings. In Spring, **SpEL** (`SpelExpressionParser`) and Spring Data JPA `Specification<T>` predicates apply Interpreter.",
+        table: {
+          caption: "When to Use Hand-Rolled Interpreter vs. Parser/Expression Engines",
+          headers: ["Approach", "Best Fit", "Trade-Off"],
+          rows: [
+            ["Sealed-AST Interpreter", "Small boolean/filter DSLs (< 15 rules), feature flags", "Zero external deps; poor scaling on large grammars"],
+            ["Spring SpEL / Google CEL", "Dynamic user-safe business rules & policy evaluation", "Rich built-in operators; must sandbox reflection/method calls"],
+            ["ANTLR4 Parser Generator", "Full query languages, SQL dialects, config DSLs", "Clean grammar maintenance; adds build-time code generation"],
+          ],
+        },
         callout: {
           type: "warning",
           title: "Avoid Hand-Rolling Full Programming Languages",
@@ -774,6 +783,15 @@ public final class DraftHistory {
       {
         heading: "3. Real-World Usage & Memory Trade-Offs",
         body: "Memento appears in IDE undo/redo buffers, database transaction savepoints (`Connection.setSavepoint()`), and Spring Web Flow / form wizard state restoration.",
+        table: {
+          caption: "Undo/Rollback Strategies Compared",
+          headers: ["Strategy", "Memory Footprint", "Best Fit"],
+          rows: [
+            ["Full Memento Snapshot", "Higher (O(state size) per checkpoint)", "Small immutable drafts, wizard steps, bounded undo stacks"],
+            ["Incremental Diff / Command Undo", "Low (stores only delta)", "Large text editors, high-frequency canvas edits"],
+            ["Event Sourcing", "Append-only log + periodic snapshots", "Auditable financial ledgers and time-travel debugging"],
+          ],
+        },
         callout: {
           type: "tip",
           title: "Memento + Command Together",
@@ -1255,6 +1273,15 @@ public final class CsvUserImporter extends DataImportPipeline<String> {
       {
         heading: "3. Real-World JDK / Spring Usage",
         body: "JDK: `AbstractList`, `AbstractMap`, `HttpServlet.service()` (calling `doGet()`, `doPost()`), and `InputStream.read(byte[], int, int)`. Spring: `AbstractApplicationContext.refresh()` is a classic Template Method, while `JdbcTemplate` / `TransactionTemplate` evolved the idea into **Template + Strategy Callbacks** to avoid forcing subclassing.",
+        table: {
+          caption: "Template Method (Inheritance) vs. Strategy Callbacks (Composition)",
+          headers: ["Dimension", "Template Method (`abstract class`)", "Callback Template (`JdbcTemplate`)"],
+          rows: [
+            ["Coupling", "Compile-time inheritance hierarchy", "Runtime functional lambda / composition"],
+            ["Invariant Control", "`final` template method locks step order", "Helper method locks resource open/close around lambda"],
+            ["Best Fit", "Framework base classes (`HttpServlet`, `AbstractList`)", "Modern Java 21 / Spring services avoiding subclass bloat"],
+          ],
+        },
         callout: {
           type: "tip",
           title: "Modern Java Alternative: Callback Templates",

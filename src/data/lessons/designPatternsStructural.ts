@@ -477,6 +477,15 @@ public final class TimedPriceLookup implements PriceLookup {
       {
         heading: "3. Real-World JDK / Spring Usage & Trade-Offs",
         body: "The JDK's `java.io` streams (`new BufferedInputStream(new GZIPInputStream(new FileInputStream(file)))`) and `Collections.synchronizedList()` / `Collections.unmodifiableList()` are textbook Decorators. In Spring, `TransactionAwareCacheDecorator` and `HttpServletRequestWrapper` use Decorator.",
+        table: {
+          caption: "Decorator vs. Proxy vs. Adapter",
+          headers: ["Pattern", "Primary Intent", "Interface Change?", "Stackable?"],
+          rows: [
+            ["Decorator", "Layer composable behaviors dynamically (logging, gzip, caching)", "No (same interface)", "Yes — arbitrary order"],
+            ["Proxy", "Control access, lazy-load, or open transactions transparently", "No (same interface)", "Usually 1–2 layers"],
+            ["Adapter", "Translate an incompatible legacy/3rd-party API into your domain interface", "Yes (wraps foreign type)", "No"],
+          ],
+        },
         callout: {
           type: "tip",
           title: "Watch Decorator Order in Production",
