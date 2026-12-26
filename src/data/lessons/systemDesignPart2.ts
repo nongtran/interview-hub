@@ -58,10 +58,39 @@ export const SYSTEM_DESIGN_LESSONS_PART_2: Lesson[] = [
       {
         heading: "3. Fixing the Dual-Write Bug: Transactional Outbox & Sagas",
         body: "Writing to PostgreSQL and then calling `kafka.send()` looks harmless—until your pod crashes between line 1 and line 2. Now the order exists in SQL, but no Kafka event was emitted, so the user never gets their ticket email.\n\nThe **Transactional Outbox** pattern fixes this cleanly: insert both the `orders` row and an `outbox_events` row inside the SAME local ACID transaction. A CDC connector (Debezium reading PostgreSQL's WAL) or relay worker streams outbox rows to Kafka reliably. For multi-service workflows (Reserve Seat → Charge Card → Issue Ticket), use a **Saga**: if Charge Card fails, run a compensating event (`ReleaseSeatHold`).",
-        code: {
-          language: "architecture",
-          snippet: `BEGIN TX (PostgreSQL)\n  INSERT INTO orders (...) VALUES (...);\n  INSERT INTO outbox_events (id, aggregate_id, type, payload) VALUES (...);\nCOMMIT TX\n  -> Debezium CDC reads WAL -> publishes to Kafka (at-least-once)\n  -> Downstream consumers deduplicate via event_id`,
-        },
+        codeTabs: [
+          {
+            label: "Java: Outbox Write + Jittered Retry",
+            language: "java",
+            title: "ResilientOutboxService.java",
+            variant: "production",
+            snippet: `@Transactional
+public Order placeOrderAtomic(CreateOrderReq req) {
+  Order order = orderRepo.save(Order.from(req));
+  // Single ACID commit eliminates Postgres <-> Kafka dual-write drift
+  outboxRepo.save(OutboxEvent.of("orders.confirmed", order.getId(), toJson(order)));
+  return order; // Debezium CDC streams Postgres WAL -> Kafka reliably
+}
+
+// Exponential backoff WITH full jitter prevents synchronized retry storms
+public Duration nextBackoff(int attempt, long baseMs, long capMs) {
+  long exp = Math.min(capMs, baseMs * (1L << Math.min(attempt, 10)));
+  return Duration.ofMillis(ThreadLocalRandom.current().nextLong(0, exp + 1));
+}`,
+          },
+          {
+            label: "Outbox WAL Flow",
+            language: "architecture",
+            title: "outbox-wal-flow",
+            variant: "default",
+            snippet: `BEGIN TX (PostgreSQL)
+  INSERT INTO orders (...) VALUES (...);
+  INSERT INTO outbox_events (id, aggregate_id, type, payload) VALUES (...);
+COMMIT TX
+  -> Debezium CDC reads WAL -> publishes to Kafka (at-least-once)
+  -> Downstream consumers deduplicate via event_id`,
+          },
+        ],
       },
       {
         heading: "4. Monitoring vs. Observability & The Three Pillars",
@@ -202,10 +231,42 @@ export const SYSTEM_DESIGN_LESSONS_PART_2: Lesson[] = [
             ["Uber H3 (Hexagons)", "Hierarchical hexagonal grid over Earth", "Every neighbor hexagon is equidistant (no diagonal corner distortion like squares)"],
           ],
         },
-        code: {
-          language: "architecture",
-          snippet: `News Feed Read:  User -> Timeline Service -> Redis (Precomputed IDs) + Merge Celebrity Posts -> Hydrate\nGeospatial Ping: Driver (4s GPS) -> Ingestion Gateway -> Regional In-Memory H3/Geohash Index\n                                                       |-> Async Kafka -> Trip History DB`,
-        },
+        codeTabs: [
+          {
+            label: "Java: Hybrid Feed Merge + Redis GEO",
+            language: "java",
+            title: "HybridFeedAndGeoService.java",
+            variant: "production",
+            snippet: `// 1) Hybrid Social Feed: O(1) precomputed Redis timeline + pull celebrity posts
+public List<PostDto> loadHomeFeed(long userId, int limit) {
+  Set<String> pushedIds = redis.opsForZSet().reverseRange("feed:" + userId, 0, limit - 1);
+  List<Long> celebrityIds = followRepo.findFollowedCelebrities(userId); // >100k followers
+  List<String> celebPostIds = celebrityIds.stream()
+      .flatMap(cid -> redis.opsForZSet().reverseRange("author_posts:" + cid, 0, 9).stream())
+      .toList();
+  return hydrateAndSortByTimestamp(pushedIds, celebPostIds, limit);
+}
+
+// 2) Uber Nearby Drivers via Redis GEOSEARCH (queries cell + surrounding neighbors)
+public List<String> findNearbyDrivers(double lng, double lat, double radiusKm) {
+  var results = redis.opsForGeo().search(
+      "drivers:geo:us-west",
+      GeoReference.fromCoordinate(lng, lat),
+      new Distance(radiusKm, Metrics.KILOMETERS),
+      RedisGeoCommands.GeoSearchCommandArgs.newGeoSearchArgs().sortAscending().limit(15));
+  return results.getContent().stream().map(r -> r.getContent().getName()).toList();
+}`,
+          },
+          {
+            label: "Feed & Geo Data Flow",
+            language: "architecture",
+            title: "feed-geo-flow",
+            variant: "default",
+            snippet: `News Feed Read:  User -> Timeline Service -> Redis (Precomputed IDs) + Merge Celebrity Posts -> Hydrate
+Geospatial Ping: Driver (4s GPS) -> Ingestion Gateway -> Regional In-Memory H3/Geohash Index
+                                                       |-> Async Kafka -> Trip History DB`,
+          },
+        ],
       },
     ],
     glossary: [
@@ -310,6 +371,62 @@ export const SYSTEM_DESIGN_LESSONS_PART_2: Lesson[] = [
           "Cache Penetration Defense: Put a Bloom Filter in front of Redis or cache negative results (`NOT_FOUND` with a short 30s TTL) so nonexistent IDs never hammer the DB.",
           "Multi-Region Invalidation via CDC: Don't rely on 5-minute TTLs during flash-sale price changes—stream PostgreSQL WAL commits via Debezium CDC -> Kafka -> regional cache invalidation consumers (<500ms global freshness).",
         ],
+        codeTabs: [
+          {
+            label: "SQL: Double-Entry Ledger + Sub-Shard",
+            language: "sql",
+            title: "double-entry-ledger.sql",
+            variant: "production",
+            snippet: `-- Append-only double-entry ledger: sum(amount_cents) per tx_id ALWAYS equals 0
+CREATE TABLE ledger_entries (
+  entry_id        BIGSERIAL PRIMARY KEY,
+  tx_id           UUID NOT NULL,
+  account_id      VARCHAR(64) NOT NULL,  -- Hot merchants sharded: merchant_42#00..31
+  amount_cents    BIGINT NOT NULL CHECK (amount_cents <> 0),
+  idempotency_key VARCHAR(128) NOT NULL,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (idempotency_key, account_id)
+);
+
+-- Atomic transfer inside 1 ACID transaction
+BEGIN;
+  INSERT INTO ledger_entries (tx_id, account_id, amount_cents, idempotency_key) VALUES
+    ('901e...', 'user_alice',         -12000, 'idem_7f9a'),
+    ('901e...', 'merchant_ticket#07', +12000, 'idem_7f9a');
+COMMIT;`,
+          },
+          {
+            label: "Java: Singleflight Cache Stampede Guard",
+            language: "java",
+            title: "SingleflightCache.java",
+            variant: "default",
+            snippet: `public class SingleflightCache<V> {
+  private final ConcurrentHashMap<String, CompletableFuture<V>> inflight = new ConcurrentHashMap<>();
+
+  // Only 1 thread queries Postgres per expired hot key; 9,999 callers await the same Future!
+  public V getOrLoad(String key, Supplier<V> dbLoader) {
+    V cached = redisGet(key);
+    if (cached != null) return cached;
+
+    CompletableFuture<V> created = new CompletableFuture<>();
+    CompletableFuture<V> existing = inflight.putIfAbsent(key, created);
+    if (existing != null) return existing.join();
+
+    try {
+      V loaded = dbLoader.get();
+      redisSetWithJitter(key, loaded, 300);
+      created.complete(loaded);
+      return loaded;
+    } catch (Throwable t) {
+      created.completeExceptionally(t);
+      throw t;
+    } finally {
+      inflight.remove(key, created);
+    }
+  }
+}`,
+          },
+        ],
       },
     ],
     glossary: [
@@ -404,10 +521,50 @@ export const SYSTEM_DESIGN_LESSONS_PART_2: Lesson[] = [
             ["Edge Functions (Cloudflare / Vercel Edge)", "<10ms V8 isolates in 100+ global PoPs", "Global request interception before origin", "Virtual waiting-room tokens, JWT checks, geo-routing, bot defense"],
           ],
         },
-        code: {
-          language: "architecture",
-          snippet: `Global Users -> DNS -> CDN + DDoS/WAF + Edge Function (Virtual Waiting Room Token)\n                         |-> Reverse Proxy / API Gateway (JWT + Token Bucket)\n                         |-> Kubernetes Stateless Services (Service Discovery + Pre-Warmed HPA)\n                               |-> Redis Cluster (Cache-Aside + Pub-Sub + 10-min Seat Hold)\n                               |-> Sharded SQL Primary (ACID Orders + Idempotency Keys)\n                               |-> Kafka -> Serverless Workers -> S3 Presigned Ticket PDF`,
-        },
+        codeTabs: [
+          {
+            label: "KEDA Kafka-Lag + Pre-Warm Autoscaler (YAML)",
+            language: "yaml",
+            title: "ticket-worker-keda.yaml",
+            variant: "production",
+            snippet: `apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: ticket-checkout-scaler
+spec:
+  scaleTargetRef:
+    name: ticket-checkout-service
+  minReplicaCount: 6
+  maxReplicaCount: 120
+  triggers:
+    # Leading signal 1: scale proactively on Kafka checkout lag (not slow CPU!)
+    - type: kafka
+      metadata:
+        bootstrapServers: kafka.internal:9092
+        consumerGroup: checkout-workers
+        topic: orders.confirmed
+        lagThreshold: "500"
+    # Leading signal 2: scheduled pre-warming 15 min before 10:00 AM ticket drop
+    - type: cron
+      metadata:
+        timezone: America/New_York
+        start: "45 9 * * *"
+        end: "30 11 * * *"
+        desiredReplicas: "60"`,
+          },
+          {
+            label: "Pre-Sale Compute Topology",
+            language: "architecture",
+            title: "presale-cloud-topology",
+            variant: "default",
+            snippet: `Global Users -> DNS -> CDN + DDoS/WAF + Edge Function (Virtual Waiting Room Token)
+                         |-> Reverse Proxy / API Gateway (JWT + Token Bucket)
+                         |-> Kubernetes Stateless Services (Service Discovery + Pre-Warmed HPA)
+                               |-> Redis Cluster (Cache-Aside + Pub-Sub + 10-min Seat Hold)
+                               |-> Sharded SQL Primary (ACID Orders + Idempotency Keys)
+                               |-> Kafka -> Serverless Workers -> S3 Presigned Ticket PDF`,
+          },
+        ],
       },
     ],
     glossary: [
@@ -515,10 +672,46 @@ export const SYSTEM_DESIGN_LESSONS_PART_2: Lesson[] = [
           "Local DNS Cache & Fetcher: Resolves domains from a local resolver cache to avoid DNS bottlenecks across thousands of workers.",
           "Deduplication: Bloom Filter + partitioned URL-seen store skips already-crawled URLs; SimHash fingerprints skip near-duplicate web pages.",
         ],
-        code: {
-          language: "architecture",
-          snippet: `LSM Write Path:  PUT(k,v) -> Append WAL -> MemTable -> Flush SSTable -> Async Compaction\nVideo Pipeline:  Resumable S3 Upload -> Split GOPs -> Parallel Transcode DAG -> HLS/DASH -> Edge CDN`,
-        },
+        codeTabs: [
+          {
+            label: "Java: LSM-Tree WAL + MemTable Write Path",
+            language: "java",
+            title: "MiniLsmEngine.java",
+            variant: "production",
+            snippet: `public class MiniLsmEngine {
+  private final BufferedWriter wal; // Append-only sequential disk log (crash durability)
+  private final ConcurrentSkipListMap<String, String> memTable = new ConcurrentSkipListMap<>();
+  private static final int FLUSH_THRESHOLD = 10_000;
+
+  // O(log M) RAM insert + sequential WAL append (no random B-Tree page seeks!)
+  public synchronized void put(String key, String value) throws IOException {
+    wal.write(key + "\\t" + value + "\\n");
+    wal.flush();
+    memTable.put(key, value);
+
+    if (memTable.size() >= FLUSH_THRESHOLD) {
+      flushToImmutableSsTable(new TreeMap<>(memTable)); // Async background compaction merges levels
+      memTable.clear();
+    }
+  }
+
+  // Read path: MemTable -> Bloom Filter check per SSTable -> Disk only if Bloom says "maybe"
+  public Optional<String> get(String key) {
+    String inMem = memTable.get(key);
+    if (inMem != null) return Optional.of(inMem);
+    return searchSsTablesWithBloomFilter(key);
+  }
+}`,
+          },
+          {
+            label: "LSM & Video Transcoding Flow",
+            language: "architecture",
+            title: "lsm-video-flow",
+            variant: "default",
+            snippet: `LSM Write Path:  PUT(k,v) -> Append WAL -> MemTable -> Flush SSTable -> Async Compaction
+Video Pipeline:  Resumable S3 Upload -> Split GOPs -> Parallel Transcode DAG -> HLS/DASH -> Edge CDN`,
+          },
+        ],
       },
     ],
     glossary: [
@@ -611,10 +804,44 @@ export const SYSTEM_DESIGN_LESSONS_PART_2: Lesson[] = [
             ["4. Business Re-Ranking", "50 → 20 items", "~15 ms", "Diversity rules, deduplication, cold-start exploration, safety filters"],
           ],
         },
-        code: {
-          language: "architecture",
-          snippet: `Online Request (<150ms):\n  User -> Retrieval (Two-Tower + ANN) -> Feature Store (Redis) -> Ranker -> Re-Ranker\n\nFeedback Loop:\n  Impressions & Clicks -> Kafka -> Flink (Real-Time Session Features) + Data Lake (Offline Training)`,
-        },
+        codeTabs: [
+          {
+            label: "Python: 150ms Two-Stage Retrieval & Ranker",
+            language: "python",
+            title: "recommender_pipeline.py",
+            variant: "production",
+            snippet: `async def serve_feed(user_id: str, limit: int = 20) -> list[dict]:
+    # Stage 1 (~20ms): Two-Tower ANN narrows 10M items -> 500 candidates
+    user_vec = await user_tower.encode(user_id)
+    candidate_ids = await ann_index.search(user_vec, top_k=500)
+
+    # Stage 2 (~15ms): Batch-hydrate parity-guaranteed features from Online Feature Store
+    features = await feature_store.get_online_features(
+        entity_keys=[("user", user_id), *[("item", cid) for cid in candidate_ids]],
+        feature_refs=["user_ctr_7d", "item_watch_ratio_24h", "session_topic_affinity"],
+    )
+
+    # Stage 3 (~50ms): Heavy Ranker with strict timeout + heuristic popularity fallback
+    try:
+        scores = await asyncio.wait_for(ranker_client.score_batch(features), timeout=0.065)
+    except asyncio.TimeoutError:
+        return await popular_fallback_feed(user_id, limit)
+
+    # Stage 4 (~15ms): Diversity & business-policy re-ranking (max 2 items per creator)
+    return apply_diversity_and_safety_rules(candidate_ids, scores, limit=limit)`,
+          },
+          {
+            label: "150ms Serving Funnel",
+            language: "architecture",
+            title: "ml-serving-funnel",
+            variant: "default",
+            snippet: `Online Request (<150ms):
+  User -> Retrieval (Two-Tower + ANN) -> Feature Store (Redis) -> Ranker -> Re-Ranker
+
+Feedback Loop:
+  Impressions & Clicks -> Kafka -> Flink (Real-Time Session Features) + Data Lake (Offline Training)`,
+          },
+        ],
       },
       {
         heading: "2. Feature Store Parity, Safe Rollouts & Drift Monitoring",
@@ -718,10 +945,45 @@ export const SYSTEM_DESIGN_LESSONS_PART_2: Lesson[] = [
           "Model Routing & SSE Streaming: Route simple lookups to a fast lightweight model and complex synthesis to a frontier model; stream tokens via SSE so Time-To-First-Token (TTFT) stays under 1.5s.",
           "Citation Verification & Async Evals: Ensure every claim maps to a retrieved chunk ID and log sampled traces to an automated LLM-as-a-judge evaluation pipeline.",
         ],
-        code: {
-          language: "architecture",
-          snippet: `Query -> Guardrails (PII / Injection) -> Semantic Cache (Redis Vector)\n           | (miss) -> Hybrid Retrieval (BM25 + HNSW with ACL Pre-Filter)\n           |        -> Cross-Encoder Reranker (Top 50 -> Top 6 Chunks)\n           |        -> Model Router -> LLM Serving (vLLM Continuous Batching + SSE Stream)\n           |        -> Citation Verifier + Async Eval Telemetry`,
-        },
+        codeTabs: [
+          {
+            label: "SQL: ACL Pre-Filtered Hybrid RRF (pgvector)",
+            language: "sql",
+            title: "hybrid-acl-rrf-search.sql",
+            variant: "production",
+            snippet: `-- Enforce tenant & ACL group pre-filtering BEFORE top-k ranking, then fuse via RRF (k=60)
+WITH lexical AS (
+  SELECT id, ROW_NUMBER() OVER (ORDER BY ts_rank_cd(tsv, plainto_tsquery(:q)) DESC) AS r_bm25
+  FROM doc_chunks
+  WHERE tenant_id = :tenant AND acl_groups && :user_groups::text[]
+    AND tsv @@ plainto_tsquery(:q)
+  LIMIT 50
+),
+semantic AS (
+  SELECT id, ROW_NUMBER() OVER (ORDER BY embedding <=> :query_vec::vector) AS r_vec
+  FROM doc_chunks
+  WHERE tenant_id = :tenant AND acl_groups && :user_groups::text[]
+  LIMIT 50
+)
+SELECT COALESCE(l.id, s.id) AS chunk_id,
+       COALESCE(1.0 / (60 + l.r_bm25), 0.0) + COALESCE(1.0 / (60 + s.r_vec), 0.0) AS rrf_score
+FROM lexical l
+FULL OUTER JOIN semantic s ON l.id = s.id
+ORDER BY rrf_score DESC
+LIMIT 20;`,
+          },
+          {
+            label: "Permission-Safe RAG Flow",
+            language: "architecture",
+            title: "enterprise-rag-flow",
+            variant: "default",
+            snippet: `Query -> Guardrails (PII / Injection) -> Semantic Cache (Redis Vector)
+           | (miss) -> Hybrid Retrieval (BM25 + HNSW with ACL Pre-Filter)
+           |        -> Cross-Encoder Reranker (Top 50 -> Top 6 Chunks)
+           |        -> Model Router -> LLM Serving (vLLM Continuous Batching + SSE Stream)
+           |        -> Citation Verifier + Async Eval Telemetry`,
+          },
+        ],
       },
       {
         heading: "2. LLM Serving Economics & Evaluation Metrics",

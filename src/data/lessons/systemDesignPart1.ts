@@ -93,10 +93,56 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
             ["302 Found (Temporary)", "Not cached permanently", "Higher (hits edge/app servers)", "Accurate — every click can emit an async Kafka event"],
           ],
         },
-        code: {
-          language: "architecture",
-          snippet: `Read Path (302 + Async Analytics):\n  Browser -> CDN / Edge -> App Server -> Redis Cache (95%+ hit)\n                                           | (miss) -> Read Replica DB\n                                           | (async) -> Kafka (click_events) -> ClickHouse OLAP`,
-        },
+        codeTabs: [
+          {
+            label: "Java 21: Base62 Range Allocator & 302 Redirect",
+            language: "java",
+            title: "UrlShortenerController.java",
+            variant: "production",
+            snippet: `@RestController
+public class UrlShortenerController {
+  private static final char[] BASE62 =
+      "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ".toCharArray();
+
+  private final AtomicLong nextId;
+  private final StringRedisTemplate redis;
+  private final KafkaTemplate<String, ClickEvent> kafka;
+
+  // Encodes a collision-free range-allocated ID into <= 7 Base62 chars (62^7 ≈ 3.5T URLs)
+  public static String encodeBase62(long id) {
+    var sb = new StringBuilder(7);
+    for (long n = id; n > 0; n /= 62) {
+      sb.append(BASE62[(int) (n % 62)]);
+    }
+    return sb.reverse().toString();
+  }
+
+  @GetMapping("/{code}")
+  public ResponseEntity<Void> redirect(@PathVariable String code, HttpServletRequest req) {
+    String longUrl = redis.opsForValue().get("url:" + code);
+    if (longUrl == null) {
+      longUrl = urlRepo.findLongUrl(code).orElseThrow(NotFoundException::new);
+      redis.opsForValue().set("url:" + code, longUrl, Duration.ofHours(6));
+    }
+    // Emit click analytics asynchronously so redirect p99 stays < 20ms
+    kafka.send("click_events", code, new ClickEvent(code, req.getHeader("Referer"), Instant.now()));
+    return ResponseEntity.status(HttpStatus.FOUND) // HTTP 302 so repeat clicks hit analytics
+        .location(URI.create(longUrl))
+        .build();
+  }
+}`,
+          },
+          {
+            label: "Read Path Flow",
+            language: "architecture",
+            title: "shortener-read-path",
+            variant: "default",
+            snippet: `Read Path (302 + Async Analytics):
+  Browser -> CDN / Edge -> App Server -> Redis Cache (95%+ hit)
+                                           | (miss) -> Read Replica DB
+                                           | (async) -> Kafka (click_events) -> ClickHouse OLAP`,
+          },
+        ],
       },
     ],
     glossary: [
@@ -225,10 +271,54 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
           title: "Hybrid Pattern: REST/GraphQL at the Edge, gRPC Inside",
           body: "Public APIs benefit from REST's universal interoperability (cURL, browsers, partner SDKs) and loose coupling, while internal service-to-service hops (e.g., Order → Inventory in Go/Java) gain millisecond latency and strict typing with gRPC + Protobuf.",
         },
-        code: {
-          language: "architecture",
-          snippet: `Fan Phone --[DNS -> IP]--> Edge (DDoS + WAF + CDN)\n                             |-> Reverse Proxy (NGINX / TLS Termination)\n                                   |-> Public REST: GET /concerts, POST /orders\n                                   |-> Public GraphQL (+ DataLoader for N+1)\n                                   |-> Internal gRPC + Protobuf (Order -> Inventory)`,
-        },
+        codeTabs: [
+          {
+            label: "Java: Spring WebFlux SSE Queue Stream",
+            language: "java",
+            title: "TicketQueueSseController.java",
+            variant: "production",
+            snippet: `@RestController
+@RequestMapping("/api/v1/concerts/{concertId}")
+public class TicketQueueSseController {
+
+  private final ReactiveStringRedisTemplate redis;
+
+  // 1-way Server-Sent Events stream pushes live queue rank without 2M QPS polling
+  @GetMapping(value = "/queue-stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+  public Flux<ServerSentEvent<String>> streamQueuePosition(
+      @PathVariable String concertId,
+      @RequestParam String fanId) {
+    return Flux.interval(Duration.ofSeconds(2))
+        .flatMap(tick -> redis.opsForZSet().rank("queue:" + concertId, fanId))
+        .map(rank -> ServerSentEvent.builder(String.valueOf(rank + 1))
+            .event("queue_rank")
+            .retry(Duration.ofSeconds(3))
+            .build());
+  }
+
+  // Signed, idempotent payment webhook handler
+  @PostMapping("/webhooks/stripe")
+  public ResponseEntity<Void> onStripeWebhook(
+      @RequestHeader("Stripe-Signature") String sig,
+      @RequestBody String rawPayload) {
+    hmacVerifier.verifyOrThrow(rawPayload, sig); // Reject spoofed webhooks
+    webhookProcessor.processIdempotently(rawPayload);
+    return ResponseEntity.ok().build();
+  }
+}`,
+          },
+          {
+            label: "Edge-to-Internal API Flow",
+            language: "architecture",
+            title: "ticket-drop-edge-flow",
+            variant: "default",
+            snippet: `Fan Phone --[DNS -> IP]--> Edge (DDoS + WAF + CDN)
+                             |-> Reverse Proxy (NGINX / TLS Termination)
+                                   |-> Public REST: GET /concerts, POST /orders
+                                   |-> Public GraphQL (+ DataLoader for N+1)
+                                   |-> Internal gRPC + Protobuf (Order -> Inventory)`,
+          },
+        ],
       },
       {
         heading: "3. Real-Time Updates: Polling, SSE, WebSockets, Pub-Sub & Webhooks",
@@ -352,10 +442,53 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
           "Respect Composite Index leftmost-prefix order: `INDEX(category, price)` speeds up queries filtering by `category` OR `(category + price)`, NOT queries filtering by `price` alone.",
           "Do not duplicate indexes on `PRIMARY KEY`, `UNIQUE`, or indexed foreign-key columns, prune unused legacy indexes, and offload long-text search (`description`) to Elasticsearch instead of SQL B-Trees.",
         ],
-        code: {
-          language: "sql",
-          snippet: `-- Slow at deep pages: scans and discards 100,000 rows\nSELECT id, title, starts_at FROM concerts ORDER BY starts_at, id LIMIT 20 OFFSET 100000;\n\n-- Fast O(log n) cursor (keyset) pagination using composite B-tree index\nCREATE INDEX idx_concerts_starts_id ON concerts (starts_at, id);\nSELECT id, title, starts_at FROM concerts\nWHERE (starts_at, id) > ('2026-07-15T19:00:00Z', 48210)\nORDER BY starts_at, id\nLIMIT 20;`,
-        },
+        codeTabs: [
+          {
+            label: "SQL: Composite Index + Keyset Cursor",
+            language: "sql",
+            title: "cursor-pagination.sql",
+            variant: "production",
+            snippet: `-- Slow at deep pages: scans and discards 100,000 rows (O(n))
+SELECT id, title, starts_at
+FROM concerts
+ORDER BY starts_at, id
+LIMIT 20 OFFSET 100000;
+
+-- Fast O(log n) cursor (keyset) pagination using composite B-Tree index
+CREATE INDEX idx_concerts_starts_id ON concerts (starts_at, id);
+
+SELECT id, title, starts_at
+FROM concerts
+WHERE (starts_at, id) > ('2026-07-15T19:00:00Z', 48210)
+ORDER BY starts_at, id
+LIMIT 20;`,
+          },
+          {
+            label: "Java: S3 Presigned URL + Jittered Redis Cache",
+            language: "java",
+            title: "ConcertMediaService.java",
+            variant: "default",
+            snippet: `public String getCachedConcertJson(long concertId) {
+  String key = "concert:" + concertId;
+  String hit = redis.opsForValue().get(key);
+  if (hit != null) return hit;
+
+  String json = serialize(concertReplicaRepo.findById(concertId).orElseThrow());
+  // Add +/- 15% TTL jitter to prevent synchronized cache avalanche
+  long jitterSec = ThreadLocalRandom.current().nextLong(-45, 46);
+  redis.opsForValue().set(key, json, Duration.ofSeconds(300 + jitterSec));
+  return json;
+}
+
+public URL issueTicketPdfDownloadUrl(String s3Key) {
+  var req = GetObjectPresignRequest.builder()
+      .signatureDuration(Duration.ofMinutes(5))
+      .getObjectRequest(b -> b.bucket("prod-tickets").key(s3Key))
+      .build();
+  return s3Presigner.presignGetObject(req).url();
+}`,
+          },
+        ],
       },
       {
         heading: "3. Cache-Aside (Redis), CDNs & S3 Presigned URLs",
@@ -514,6 +647,52 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
           title: "Worked Example: Foreign Exchange (FX) Rate App",
           body: "Bank FX rates change only twice daily. With Cache-Aside + daily TTL, the first user querying USD/VND triggers 1 upstream bank API call and caches `23,500`; the next 500,000 requests serve directly from Redis in <1ms, shielding the bank API from overload.",
         },
+        codeTabs: [
+          {
+            label: "NGINX L7 Least-Connections Upstream",
+            language: "nginx",
+            title: "nginx-l7-lb.conf",
+            variant: "production",
+            snippet: `upstream api_backend {
+  least_conn;                  # Routes to pod with fewest active in-flight requests
+  keepalive 64;                # Reuse upstream TCP pools to avoid handshake overhead
+  server 10.0.10.11:8080 max_fails=3 fail_timeout=15s;
+  server 10.0.10.12:8080 max_fails=3 fail_timeout=15s;
+  server 10.0.10.13:8080 max_fails=3 fail_timeout=15s;
+}
+
+server {
+  listen 443 ssl http2;        # L7 TLS termination at load balancer
+  location /api/ {
+    proxy_pass http://api_backend;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  }
+}`,
+          },
+          {
+            label: "Java: Cache-Aside Read + Write Invalidation",
+            language: "java",
+            title: "FxRateCacheService.java",
+            variant: "default",
+            snippet: `public BigDecimal getFxRate(String pair) {
+  String cached = redis.opsForValue().get("fx:" + pair);
+  if (cached != null) return new BigDecimal(cached);
+
+  BigDecimal rate = fxRepo.findLatestRate(pair);
+  long ttlSec = 3600 + ThreadLocalRandom.current().nextLong(0, 300); // Jittered TTL
+  redis.opsForValue().set("fx:" + pair, rate.toPlainString(), Duration.ofSeconds(ttlSec));
+  return rate;
+}
+
+@Transactional
+public void updateFxRate(String pair, BigDecimal newRate) {
+  fxRepo.upsertRate(pair, newRate);       // 1. Update source of truth first
+  redis.delete("fx:" + pair);             // 2. Delete (invalidate) rather than race-writing cache
+}`,
+          },
+        ],
       },
     ],
     glossary: [
@@ -629,10 +808,46 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
           "Client exchanges `authorization_code` + original `code_verifier` at the Token Endpoint.",
           "Provider hashes `code_verifier`, verifies it matches `code_challenge`, and returns an OIDC ID Token (who the user is), a short-lived Access Token (JWT), and a Refresh Token.",
         ],
-        code: {
-          language: "architecture",
-          snippet: `SPA / Mobile App --[Auth Code + PKCE code_challenge]--> Identity Provider (OIDC)\n                 <--[Auth Code]-------------------------|\n                 --[Auth Code + code_verifier]---------> Token Endpoint\n                 <--[ID Token + Short-Lived JWT + Refresh Token]--\n                 --[Authorization: Bearer <JWT>]-------> API Gateway -> Stateless Services`,
-        },
+        codeTabs: [
+          {
+            label: "Java: Stateless JWT + ABAC Tenant Guard",
+            language: "java",
+            title: "TenantAccessGuard.java",
+            variant: "production",
+            snippet: `@Component("tenantGuard")
+public class TenantAccessGuard {
+  // ABAC check: verifies caller's JWT tenant_id + scope + business-hours rule
+  public boolean canCancelOrder(Authentication auth, Order order) {
+    if (!(auth.getPrincipal() instanceof Jwt jwt)) return false;
+    String callerTenant = jwt.getClaimAsString("tenant_id");
+    boolean sameTenant = Objects.equals(callerTenant, order.getTenantId());
+    boolean isOwnerOrAdmin = Objects.equals(jwt.getSubject(), order.getOwnerId())
+        || auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("SCOPE_orders:admin"));
+    return sameTenant && isOwnerOrAdmin;
+  }
+}
+
+// Hardened HttpOnly Cookie for Refresh Token (blocks XSS + CSRF):
+ResponseCookie refreshCookie = ResponseCookie.from("__Host-refresh", token)
+    .httpOnly(true)
+    .secure(true)
+    .sameSite("Strict")
+    .path("/")
+    .maxAge(Duration.ofDays(7))
+    .build();`,
+          },
+          {
+            label: "OAuth 2.0 + PKCE Flow",
+            language: "architecture",
+            title: "oauth2-pkce-flow",
+            variant: "default",
+            snippet: `SPA / Mobile App --[Auth Code + PKCE code_challenge]--> Identity Provider (OIDC)
+                 <--[Auth Code]-------------------------|
+                 --[Auth Code + code_verifier]---------> Token Endpoint
+                 <--[ID Token + Short-Lived JWT + Refresh Token]--
+                 --[Authorization: Bearer <JWT>]-------> API Gateway -> Stateless Services`,
+          },
+        ],
       },
       {
         heading: "3. Stateless Services, RBAC vs. ABAC & Defense-in-Depth Security",
@@ -767,10 +982,57 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
           "Fixed (Atomic Lua Script): Both pods send `EVALSHA` to Redis. Because Redis executes Lua scripts atomically on its single command thread, Pod A refills/decrements `1 -> 0` (Allowed) and Pod B immediately sees `0` (Rejected with HTTP 429).",
           "Failure Policy: If Redis is unreachable, choose Fail-Open (allow requests with local in-memory fallback limiter) for user-facing storefronts, or Fail-Closed for strict billing/anti-abuse endpoints.",
         ],
-        code: {
-          language: "architecture",
-          snippet: `Client -> Edge / API Gateway (Rate Limit Middleware)\n            |-> Redis Cluster (Atomic Lua Token Bucket, <2ms)\n            |-> Exceeded: HTTP 429 + Retry-After + X-RateLimit-Remaining\n            |-> Allowed: Forward to Upstream Service`,
-        },
+        codeTabs: [
+          {
+            label: "Redis Atomic Token Bucket (Lua)",
+            language: "lua",
+            title: "token_bucket.lua",
+            variant: "production",
+            snippet: `-- Executed atomically on Redis single thread (0 race conditions across gateway pods)
+local key = KEYS[1]
+local capacity = tonumber(ARGV[1])
+local refill_per_sec = tonumber(ARGV[2])
+local now_ms = tonumber(ARGV[3])
+
+local bucket = redis.call("HMGET", key, "tokens", "last_ms")
+local tokens = tonumber(bucket[1]) or capacity
+local last_ms = tonumber(bucket[2]) or now_ms
+
+local elapsed = math.max(0, now_ms - last_ms) / 1000.0
+tokens = math.min(capacity, tokens + (elapsed * refill_per_sec))
+
+if tokens < 1 then
+  redis.call("HMSET", key, "tokens", tokens, "last_ms", now_ms)
+  redis.call("PEXPIRE", key, 60000)
+  return {0, 0} -- Rejected (HTTP 429)
+end
+
+tokens = tokens - 1
+redis.call("HMSET", key, "tokens", tokens, "last_ms", now_ms)
+redis.call("PEXPIRE", key, 60000)
+return {1, math.floor(tokens)} -- Allowed + remaining tokens`,
+          },
+          {
+            label: "Java Gateway Caller (Fail-Open)",
+            language: "java",
+            title: "RedisRateLimiter.java",
+            variant: "default",
+            snippet: `public RateLimitResult allow(String tenantKey, int capacity, double refillPerSec) {
+  try {
+    List<Long> res = redis.execute(
+        tokenBucketScript,
+        List.of("rl:" + tenantKey),
+        String.valueOf(capacity),
+        String.valueOf(refillPerSec),
+        String.valueOf(System.currentTimeMillis()));
+    return new RateLimitResult(res != null && res.get(0) == 1L, res != null ? res.get(1) : 0L);
+  } catch (RedisConnectionFailureException ex) {
+    // Fail-open with local fallback bucket rather than taking down the storefront
+    return localFallbackLimiter.tryAcquire(tenantKey);
+  }
+}`,
+          },
+        ],
       },
       {
         heading: "3. Multi-Region Quotas & Priority Event Fan-Out",
@@ -898,10 +1160,47 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
             ["Best Fit", "Task queues (send email, transcode video) + DLQ", "Audit logs, analytics pipelines, CDC, multi-service fan-out"],
           ],
         },
-        code: {
-          language: "architecture",
-          snippet: `POST /orders (Idempotency-Key: uuid-123)\n  -> API Gateway (Token Bucket Bot Limit)\n  -> Order Service (ACID Seat Hold + Idempotency Table)\n  -> Kafka Topic: orders.confirmed (Partitioned, Durable, Replayable)\n       |-> Consumer Group A: Ticket PDF + S3 + Email (with DLQ + Backpressure)\n       |-> Consumer Group B: Real-Time Analytics / ClickHouse\n       |-> Consumer Group C: Anti-Scalping Fraud Detection`,
-        },
+        codeTabs: [
+          {
+            label: "Java: ACID Idempotent Seat Hold",
+            language: "java",
+            title: "IdempotentOrderService.java",
+            variant: "production",
+            snippet: `@Transactional
+public OrderReceipt placeOrder(String idempotencyKey, PlaceOrderCmd cmd) {
+  String payloadHash = sha256(cmd);
+  Optional<IdempotencyRecord> existing = idemRepo.findByKeyForUpdate(idempotencyKey);
+  if (existing.isPresent()) {
+    if (!existing.get().payloadHash().equals(payloadHash)) {
+      throw new IdempotencyConflictException("Key reused with different payload (HTTP 409)");
+    }
+    return deserialize(existing.get().responseJson()); // Safe idempotent replay!
+  }
+
+  // Pessimistic row lock prevents two fans from reserving Seat 5A simultaneously
+  Seat seat = seatRepo.findByIdForUpdate(cmd.seatId()).orElseThrow();
+  seat.reserveFor(cmd.userId());
+
+  OrderReceipt receipt = orderRepo.save(Order.from(cmd, seat)).toReceipt();
+  idemRepo.save(new IdempotencyRecord(idempotencyKey, payloadHash, serialize(receipt)));
+  outboxRepo.save(OutboxEvent.orderConfirmed(receipt));
+  return receipt;
+}`,
+          },
+          {
+            label: "Event Streaming Flow",
+            language: "architecture",
+            title: "orders-kafka-fanout",
+            variant: "default",
+            snippet: `POST /orders (Idempotency-Key: uuid-123)
+  -> API Gateway (Token Bucket Bot Limit)
+  -> Order Service (ACID Seat Hold + Idempotency Table)
+  -> Kafka Topic: orders.confirmed (Partitioned, Durable, Replayable)
+       |-> Consumer Group A: Ticket PDF + S3 + Email (with DLQ + Backpressure)
+       |-> Consumer Group B: Real-Time Analytics / ClickHouse
+       |-> Consumer Group C: Anti-Scalping Fraud Detection`,
+          },
+        ],
       },
       {
         heading: "4. API Idempotency & Distributed Locking (Pessimistic vs. Optimistic)",
@@ -1020,10 +1319,48 @@ export const SYSTEM_DESIGN_LESSONS_PART_1: Lesson[] = [
           "Client 1 wakes up believing it still holds the lock and sends a write tagged with token `#33`.",
           "Because storage checks `33 < 34`, it REJECTS Client 1's stale write—preventing silent data corruption!",
         ],
-        code: {
-          language: "architecture",
-          snippet: `Consistent Hash Ring (with Virtual Nodes):\n  Key "user:42" -> hash() -> clockwise to Node B (vnode #17)\n  Replicate to next 2 distinct physical nodes (Node C, Node A)\n\nFencing Token Guard:\n  Storage tracks last_fencing_token = 34\n  Stale write with token=33 -> REJECTED (33 < 34)`,
-        },
+        codeTabs: [
+          {
+            label: "Java: Consistent Hash Ring (Virtual Nodes)",
+            language: "java",
+            title: "ConsistentHashRing.java",
+            variant: "production",
+            snippet: `public class ConsistentHashRing {
+  private final NavigableMap<Long, String> ring = new TreeMap<>();
+  private final int virtualNodesPerServer;
+
+  public ConsistentHashRing(int virtualNodesPerServer) {
+    this.virtualNodesPerServer = virtualNodesPerServer;
+  }
+
+  public void addServer(String nodeId) {
+    for (int i = 0; i < virtualNodesPerServer; i++) {
+      ring.put(hash64(nodeId + "#vnode-" + i), nodeId);
+    }
+  }
+
+  // O(log N): picks first virtual node clockwise (wrapping around to ring.firstEntry())
+  public String routeKey(String key) {
+    long h = hash64(key);
+    Map.Entry<Long, String> entry = ring.ceilingEntry(h);
+    return (entry != null ? entry : ring.firstEntry()).getValue();
+  }
+}`,
+          },
+          {
+            label: "SQL: Storage Fencing Token Guard",
+            language: "sql",
+            title: "fencing-token-write.sql",
+            variant: "default",
+            snippet: `-- Reject stale writes from a GC-paused client whose distributed lock lease expired!
+UPDATE inventory_locks
+SET payload = :newPayload,
+    last_fencing_token = :clientToken
+WHERE resource_id = :resourceId
+  AND last_fencing_token < :clientToken;
+-- If 0 rows updated -> clientToken is stale (e.g., 33 < 34) -> REJECT write!`,
+          },
+        ],
       },
       {
         heading: "3. Raft/Paxos Consensus vs Gossip & Merkle Trees",

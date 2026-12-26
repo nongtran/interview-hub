@@ -64,11 +64,15 @@ export const STAFF_UPGRADES_LESSONS: Lesson[] = [
         },
       },
       {
-        heading: "2. Production Spring Boot JPA & HikariCP Hardening",
-        body: "Standard Staff-level `application.yml` configuration + JDBC batching with `SEQUENCE` allocation:",
-        code: {
-          language: "yaml",
-          snippet: `spring:
+        heading: "2. Production Spring Boot JPA, HikariCP & Locking Hardening",
+        body: "Combine Staff-level `application.yml` connection-pool hardening with `SEQUENCE` batching and high-contention locking (`@Version` vs. `FOR UPDATE SKIP LOCKED`):",
+        codeTabs: [
+          {
+            label: "application.yml (HikariCP + Batching)",
+            language: "yaml",
+            title: "application.yml",
+            variant: "production",
+            snippet: `spring:
   datasource:
     hikari:
       maximum-pool-size: 16           # Sized to DB capacity, NOT Tomcat max threads
@@ -82,12 +86,63 @@ export const STAFF_UPGRADES_LESSONS: Lesson[] = [
         order_inserts: true
         order_updates: true
         query.fail_on_pagination_over_collection_fetch: true`,
-        },
+          },
+          {
+            label: "Java: SEQUENCE Entity & SKIP LOCKED",
+            language: "java",
+            title: "OutboxAndWalletRepository.java",
+            variant: "default",
+            snippet: `@Entity
+public class LedgerEntry {
+  @Id
+  @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "ledger_seq")
+  @SequenceGenerator(name = "ledger_seq", sequenceName = "ledger_id_seq", allocationSize = 50)
+  private Long id; // Enables 50-row JDBC batching!
+
+  @Version
+  private Long version; // Optimistic lock for low-contention updates
+}
+
+public interface OutboxRepository extends JpaRepository<OutboxRow, Long> {
+  // Concurrent worker pods claim disjoint batches with zero lock contention
+  @Query(value = """
+      SELECT * FROM outbox_events
+      WHERE status = 'NEW'
+      ORDER BY id
+      LIMIT :batchSize
+      FOR UPDATE SKIP LOCKED
+      """, nativeQuery = true)
+  List<OutboxRow> claimNextBatch(@Param("batchSize") int batchSize);
+}`,
+          },
+        ],
         callout: {
           type: "warning",
           title: "Why `GenerationType.IDENTITY` Silently Disables Hibernate JDBC Batching",
           body: "With `IDENTITY`, Hibernate must execute every `INSERT` immediately to read the generated auto-increment ID before continuing. Switching to `GenerationType.SEQUENCE` with `allocationSize = 50` (pooled optimizer) lets Hibernate batch 50 inserts in a single network round-trip.",
         },
+      },
+    ],
+    glossary: [
+      {
+        term: "OSIV (`open-in-view`)",
+        definition:
+          "Spring Boot default (`true`) that keeps the Hibernate Session and JDBC connection open through the entire controller & JSON serialization phase—always disable in production.",
+      },
+      {
+        term: "`FOR UPDATE SKIP LOCKED`",
+        definition:
+          "PostgreSQL/MySQL row-locking clause that skips already-locked rows so parallel worker pods drain DB queues without blocking each other.",
+      },
+      {
+        term: "Optimistic Locking (`@Version`)",
+        definition:
+          "Conflict detection appending `AND version = ?` to `UPDATE` statements; throws `OptimisticLockException` if another transaction modified the row first.",
+      },
+      {
+        term: "Pooled `SEQUENCE` Allocation",
+        definition:
+          "Pre-allocating blocks of 50 primary key IDs per sequence call so Hibernate can batch `INSERT` statements in one JDBC round-trip.",
       },
     ],
     interviewScript:
@@ -110,6 +165,19 @@ export const STAFF_UPGRADES_LESSONS: Lesson[] = [
         correctIndex: 1,
         explanation:
           "With OSIV enabled (the Spring Boot default), a JDBC connection can remain checked out until the entire HTTP response finishes rendering—starving the pool during latency spikes.",
+      },
+      {
+        question:
+          "Why does using `GenerationType.IDENTITY` prevent Hibernate from batching 50 `INSERT` statements into a single JDBC round-trip?",
+        options: [
+          "PostgreSQL does not support batching with numeric primary keys",
+          "Hibernate must execute each `INSERT` immediately to obtain the database-generated ID before continuing persistence-context tracking",
+          "`IDENTITY` disables HikariCP connection pooling",
+          "`IDENTITY` forces `SERIALIZABLE` isolation",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Unlike `SEQUENCE` (which pre-allocates IDs before flushing), `IDENTITY` only generates an ID during the actual `INSERT`, breaking JDBC batching.",
       },
     ],
     linkedQuestionId: "js-adv-hikari-jpa-locking",
@@ -184,14 +252,87 @@ public class IncidentTriageService {
         },
       },
       {
-        heading: "2. Resilience4j Layering Order & Golden Signals",
-        body: "Combine Timeout, Bulkhead, CircuitBreaker, and Retry carefully so a slow downstream dependency cannot exhaust Tomcat or Virtual Thread pools:",
+        heading: "2. Resilience4j Layering Order, Spring Modulith & Golden Signals",
+        body: "Combine Timeout, Bulkhead, CircuitBreaker, and Retry carefully so a slow downstream dependency cannot exhaust Tomcat or Virtual Thread pools, while enforcing clean package boundaries with Spring Modulith:",
         steps: [
           "1. TimeLimiter (e.g., 1.5s): bound worst-case wait time per downstream call.",
           "2. Bulkhead (Semaphore or ThreadPool): isolate slow dependency so it can only consume e.g. 20 concurrent permits, protecting unrelated endpoints.",
           "3. CircuitBreaker: fast-fail when error rate > 50% over sliding window, returning degraded fallback immediately.",
           "4. Retry (only for idempotent GET/idempotent POST with jittered backoff): cap at 2 retries and honor retry budgets (<10% extra traffic).",
         ],
+        codeTabs: [
+          {
+            label: "Spring Modulith Boundary Verification",
+            language: "java",
+            title: "ModularityVerificationTest.java",
+            variant: "production",
+            snippet: `import org.junit.jupiter.api.Test;
+import org.springframework.modulith.core.ApplicationModules;
+
+class ModularityVerificationTest {
+  @Test
+  void enforcesStrictModuleBoundaries() {
+    // Fails CI if 'billing' imports internal packages of 'orders' or creates cycles!
+    ApplicationModules modules = ApplicationModules.of(Application.class);
+    modules.verify();
+  }
+}
+
+// Decoupled transactional handoff between modules (backed by Event Publication Registry):
+@ApplicationModuleListener // Runs in new tx after publisher commits; auto-retried on crash
+void onOrderCompleted(OrderCompletedEvent event) {
+  invoiceService.generateFor(event.orderId());
+}`,
+          },
+          {
+            label: "Resilience4j Production Config",
+            language: "yaml",
+            title: "resilience4j.yml",
+            variant: "default",
+            snippet: `resilience4j:
+  circuitbreaker:
+    instances:
+      paymentGateway:
+        slidingWindowSize: 50
+        failureRateThreshold: 50
+        waitDurationInOpenState: 15s
+        permittedNumberOfCallsInHalfOpenState: 5
+  bulkhead:
+    instances:
+      paymentGateway:
+        maxConcurrentCalls: 20
+        maxWaitDuration: 100ms
+  retry:
+    instances:
+      paymentGateway:
+        maxAttempts: 2
+        waitDuration: 200ms
+        enableExponentialBackoff: true
+        enableRandomizedWait: true`,
+          },
+        ],
+      },
+    ],
+    glossary: [
+      {
+        term: "Spring Modulith",
+        definition:
+          "Spring project enforcing logical module encapsulation inside a single deployable app via automated boundary tests and a transactional Event Publication Registry.",
+      },
+      {
+        term: "Micrometer Observation API",
+        definition:
+          "Unified Spring Boot 3 instrumentation (`@Observed`) emitting both Prometheus metrics and OpenTelemetry distributed trace spans from one hook.",
+      },
+      {
+        term: "Cardinality Explosion",
+        definition:
+          "Unbounded Prometheus memory growth caused by placing high-cardinality IDs (`userId`, `orderId`) into metric labels instead of trace attributes.",
+      },
+      {
+        term: "Spring AI `Advisor`",
+        definition:
+          "Composable interceptor around `ChatClient` calls for cross-cutting RAG retrieval, chat memory, prompt guardrails, and observability.",
       },
     ],
     interviewScript:
@@ -214,6 +355,19 @@ public class IncidentTriageService {
         correctIndex: 1,
         explanation:
           "Metrics require bounded low-cardinality labels (status, route template, region). Put `userId` and `traceId` on OpenTelemetry span attributes and structured logs.",
+      },
+      {
+        question:
+          "How does `@ApplicationModuleListener` in Spring Modulith prevent lost cross-module events if the JVM crashes mid-processing?",
+        options: [
+          "It requires Apache Kafka for every local method call",
+          "It persists the event in a transactional Event Publication Registry within the publisher's DB transaction and replays incomplete events on restart",
+          "It keeps all events in a static `HashMap`",
+          "It disables database transactions across modules",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Spring Modulith implements an in-process Transactional Outbox via its Event Publication Registry, guaranteeing at-least-once delivery across restarts.",
       },
     ],
     linkedQuestionId: "js-adv-modulith-observability-springai",
@@ -298,6 +452,59 @@ public class IncidentTriageService {
           "Phase 4 — Progressive Traffic Cutover: Flip reads first (1% -> 10% -> 50% -> 100%) behind a feature flag, then switch source-of-truth writes with reverse-CDC enabled for instant rollback.",
           "Phase 5 — Contract: Decommission legacy code and storage only after rollback window expires.",
         ],
+        code: {
+          language: "java",
+          title: "ShadowReadParityComparator.java",
+          snippet: `@Service
+public class ShadowReadParityComparator {
+  private final LegacyOrderRepo legacyRepo;
+  private final NewOrderRepo newRepo;
+  private final ExecutorService shadowPool;
+  private final MeterRegistry metrics;
+
+  // Serves 100% from legacy while asynchronously proving 0.000% diff on the new store
+  public OrderDto fetchWithShadowParity(long orderId) {
+    OrderDto legacy = legacyRepo.findOrder(orderId);
+
+    CompletableFuture.runAsync(() -> {
+      try {
+        OrderDto candidate = newRepo.findOrder(orderId);
+        boolean match = Objects.equals(legacy, candidate);
+        metrics.counter("migration.shadow.parity", "match", String.valueOf(match)).increment();
+        if (!match) {
+          log.warn("Parity diff for orderId={}: legacy={} vs new={}", orderId, legacy, candidate);
+        }
+      } catch (Exception ex) {
+        metrics.counter("migration.shadow.error").increment();
+      }
+    }, shadowPool);
+
+    return legacy; // User latency is 100% isolated from shadow store!
+  }
+}`,
+        },
+      },
+    ],
+    glossary: [
+      {
+        term: "Strangler Fig Pattern",
+        definition:
+          "Incrementally routing traffic from a legacy system to a new service slice-by-slice until the legacy system can be safely retired.",
+      },
+      {
+        term: "Shadow-Read Parity Audit",
+        definition:
+          "Asynchronously reading the new data store alongside live legacy reads and logging diff rates until 100% parity holds before cutover.",
+      },
+      {
+        term: "Reverse CDC",
+        definition:
+          "Streaming writes from the newly cut-over database back to the legacy database during the bake window to preserve instant zero-loss rollback.",
+      },
+      {
+        term: "Geo-Pinned Active-Active",
+        definition:
+          "Multi-region topology routing each user to a home region to keep writes local and satisfy GDPR residency without cross-ocean Raft RTT.",
       },
     ],
     interviewScript:
@@ -320,6 +527,19 @@ public class IncidentTriageService {
         correctIndex: 1,
         explanation:
           "Dual-writing from app code creates silent split-brain inconsistencies on crashes or retries. Reading the primary DB's WAL via CDC guarantees every committed change replicates accurately.",
+      },
+      {
+        question:
+          "Why is Reverse CDC enabled immediately after switching primary writes to a newly migrated database?",
+        options: [
+          "To double write latency permanently",
+          "So the legacy database stays continuously up to date during the bake window, enabling instant zero-data-loss rollback if a severe regression appears",
+          "To delete historical audit logs automatically",
+          "Because PostgreSQL forbids forward-only migrations",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Reverse CDC turns a risky one-way cutover into a safe two-way door during the initial production bake period.",
       },
     ],
     linkedQuestionId: "sd-adv-staff-migration-multiregion",
@@ -373,6 +593,49 @@ public class IncidentTriageService {
           "4. Execution, Alignment & Failure Mode (1 min): How you won over skeptical stakeholders (prototype/RFC/load test) and handled the nastiest production edge case.",
           "5. Measurable Outcome & Hindsight (45s): Hard metrics + one thing you'd evolve today.",
         ],
+        code: {
+          language: "markdown",
+          title: "ADR-021-modular-monolith-vs-microservices.md",
+          snippet: `# ADR-021: Modular Monolith (Spring Modulith) Over 12 Microservices for V1 Ledger
+- **Status:** Accepted | **Owner:** Principal Engineer | **Door Type:** Reversible (clean seams)
+
+## 1. Context & Quantified Constraints
+- 14 engineers, 8-week regulatory launch deadline, peak 1,800 RPS, strict ACID invariants.
+
+## 2. Options Considered & Rejected Runner-Up
+- **Option A (Chosen): Spring Modulith + Postgres** — 1 deployable unit, verified module boundaries, local ACID tx.
+- **Option B (Rejected): 12 Microservices + Kafka Sagas** — rejected due to distributed tx complexity, 4x CI/infra tax, and 14-engineer team cognitive overload.
+
+## 3. Explicit Revisit Trigger (When We Extract)
+- Extract \`reporting\` or \`webhook-dispatch\` into standalone services ONLY when:
+  1. Independent scaling ratio exceeds 5x core API, OR
+  2. Deployment contention across >3 squads pushes PR lead time > 48h.
+
+## 4. Measured Impact (6 Months Post-Launch)
+- Shipped 1 week early • p99 latency 48ms (SLA 150ms) • 99.98% availability • -$140k/yr infra savings.`,
+        },
+      },
+    ],
+    glossary: [
+      {
+        term: "ADR (Architecture Decision Record)",
+        definition:
+          "Concise Git-versioned document capturing a single architectural choice, its context, rejected alternatives, and revisit triggers.",
+      },
+      {
+        term: "Conway's Law",
+        definition:
+          "Organizations inevitably design software architectures that mirror their team communication and ownership structures.",
+      },
+      {
+        term: "Revisit Trigger",
+        definition:
+          "A concrete, measurable threshold (e.g., >5x scaling skew or >48h deploy contention) that tells the org when to evolve an intentional short-term trade-off.",
+      },
+      {
+        term: "RFC (Request for Comments)",
+        definition:
+          "Collaborative technical design proposal used by Staff+ engineers to align skeptical cross-org stakeholders before committing resources.",
       },
     ],
     interviewScript:
@@ -395,6 +658,19 @@ public class IncidentTriageService {
         correctIndex: 2,
         explanation:
           "Principal panels actively test intellectual honesty, peer-level collaboration, and trade-off awareness under pushback.",
+      },
+      {
+        question:
+          "What makes an Architecture Decision Record (ADR) genuinely useful to engineers reading the codebase 18 months later?",
+        options: [
+          "Listing only the chosen technology with zero rationale",
+          "Documenting the original constraints, the runner-up alternatives explicitly rejected, and the concrete measurable trigger for revisiting the choice",
+          "Including 30 pages of framework tutorials",
+          "Keeping it in a private local folder outside Git",
+        ],
+        correctIndex: 1,
+        explanation:
+          "Future engineers need to know *why* alternatives were rejected and *what changed* before safely reversing an architectural decision.",
       },
     ],
     linkedQuestionId: "sd-adv-rfc-defense-monolith-vs-micro",
