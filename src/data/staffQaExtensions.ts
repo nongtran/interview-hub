@@ -166,7 +166,7 @@ export const NEW_STAFF_QUESTIONS: InterviewQuestion[] = [
   // ======================== AI AGENTS (SENIOR -> PRINCIPAL) ========================
   {
     id: "agent-int-workflow-vs-agent",
-    track: "ai-agents",
+    track: "agentic-ai",
     level: "intermediate",
     subtopic: "Agentic Architecture Patterns",
     title: "Deterministic LLM Workflows vs. Autonomous Agents: Designing a Support Copilot",
@@ -205,7 +205,7 @@ export const NEW_STAFF_QUESTIONS: InterviewQuestion[] = [
   },
   {
     id: "agent-adv-state-mcp-architecture",
-    track: "ai-agents",
+    track: "agentic-ai",
     level: "advanced",
     subtopic: "Stateful Runtimes, Memory & MCP",
     title: "Durable Multi-Step Agent Runtime, Long-Running HITL & Scaling 150+ MCP Tools",
@@ -244,7 +244,7 @@ export const NEW_STAFF_QUESTIONS: InterviewQuestion[] = [
   },
   {
     id: "agent-adv-evals-observability",
-    track: "ai-agents",
+    track: "agentic-ai",
     level: "advanced",
     subtopic: "Agent Evaluation & Economics",
     title: "Building a Production LLM & Agent Evaluation Harness, CI Gate & Cost Telemetry",
@@ -283,7 +283,7 @@ export const NEW_STAFF_QUESTIONS: InterviewQuestion[] = [
   },
   {
     id: "agent-adv-security-sandboxing",
-    track: "ai-agents",
+    track: "agentic-ai",
     level: "advanced",
     subtopic: "Agentic Security (OWASP Top 10)",
     title: "Securing an Enterprise AI Agent Against Prompt Injection, Tool Poisoning & Exfiltration",
@@ -323,7 +323,7 @@ export const NEW_STAFF_QUESTIONS: InterviewQuestion[] = [
   },
   {
     id: "agent-int-multi-agent-rag-routing",
-    track: "ai-agents",
+    track: "agentic-ai",
     level: "intermediate",
     subtopic: "Agentic RAG & Handoffs",
     title: "Agentic RAG vs. Standard RAG & Designing Clean Multi-Agent Handoffs",
@@ -361,7 +361,7 @@ export const NEW_STAFF_QUESTIONS: InterviewQuestion[] = [
   // ======================== AI-SDLC (SENIOR -> PRINCIPAL) ========================
   {
     id: "aisdlc-int-dora-metrics",
-    track: "ai-sdlc",
+    track: "agentic-ai",
     level: "intermediate",
     subtopic: "AI-First Delivery & DORA",
     title: "Measuring AI-SDLC ROI & Fixing the DORA Speed-vs-Stability Paradox",
@@ -398,7 +398,7 @@ export const NEW_STAFF_QUESTIONS: InterviewQuestion[] = [
   },
   {
     id: "aisdlc-adv-spec-driven-dev",
-    track: "ai-sdlc",
+    track: "agentic-ai",
     level: "advanced",
     subtopic: "Spec-Driven Development (SDD)",
     title: "Architecting Spec-Driven Development & Contract-First Parallel Agent Workflows",
@@ -437,7 +437,7 @@ export const NEW_STAFF_QUESTIONS: InterviewQuestion[] = [
   },
   {
     id: "aisdlc-adv-harness-tdd",
-    track: "ai-sdlc",
+    track: "agentic-ai",
     level: "advanced",
     subtopic: "Context & Harness Engineering",
     title: "Harness Engineering, Agentic TDD & Turning Recurring AI Bugs into Structural Guards",
@@ -474,7 +474,7 @@ export const NEW_STAFF_QUESTIONS: InterviewQuestion[] = [
   },
   {
     id: "aisdlc-adv-rfc-org-rollout",
-    track: "ai-sdlc",
+    track: "agentic-ai",
     level: "advanced",
     subtopic: "Principal Leadership & Governance",
     title: "Principal Strategy: 90-Day Regulated Enterprise AI-SDLC Rollout & Governance",

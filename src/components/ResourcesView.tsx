@@ -28,8 +28,7 @@ const PILLAR_FILTERS: Array<{ id: PillarFilter; label: string }> = [
   { id: "all", label: "All Pillars" },
   { id: "java-spring", label: "☕ Java & Spring" },
   { id: "system-design", label: "🏛️ System Design" },
-  { id: "ai-agents", label: "🤖 AI Agents" },
-  { id: "ai-sdlc", label: "⚡ AI-SDLC" },
+  { id: "agentic-ai", label: "🤖 Agentic AI" },
   { id: "fde", label: "🛰️ FDE" },
   { id: "leadership", label: "🧭 Staff+ Leadership" },
 ];
@@ -90,7 +89,7 @@ export function ResourcesView({ onOpenQa }: ResourcesViewProps) {
         <p className="text-sm text-slate-300 mt-1 max-w-2xl">
           The most authoritative websites, seminal engineering papers &amp;
           books, high-yield architecture cheat sheets, and executive playbooks
-          across Java/Spring Boot, System Design, AI Agents, AI-SDLC, and FDE.
+          across Java/Spring Boot, System Design, Agentic AI, and FDE.
         </p>
       </div>
 

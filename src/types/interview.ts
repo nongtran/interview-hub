@@ -1,8 +1,7 @@
 export type TrackId =
   | "java-spring"
   | "system-design"
-  | "ai-agents"
-  | "ai-sdlc"
+  | "agentic-ai"
   | "fde"
   | "genai"
   | "design-patterns"
@@ -13,8 +12,7 @@ export type TrackId =
 export const FLAGSHIP_TRACK_IDS: TrackId[] = [
   "java-spring",
   "system-design",
-  "ai-agents",
-  "ai-sdlc",
+  "agentic-ai",
   "fde",
 ];
 

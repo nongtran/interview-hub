@@ -348,7 +348,7 @@ export function AppShell() {
             </button>
           </div>
           <p className="text-[10px] text-slate-400 text-center leading-snug">
-            Java/Spring • System Design • AI Agents • AI-SDLC • FDE
+            Java/Spring • System Design • Agentic AI • FDE
           </p>
         </div>
       </aside>

@@ -58,41 +58,22 @@ export const TRACKS: TrackMeta[] = [
     ],
   },
   {
-    id: "ai-agents",
-    name: "AI Agents",
-    shortName: "AI Agents",
+    id: "agentic-ai",
+    name: "Agentic AI",
+    shortName: "Agentic AI",
     emoji: "🤖",
     theme: "violet",
     isFlagship: true,
     tagline:
-      "Anthropic agent patterns, MCP & A2A protocols, durable LangGraph runtimes, evals & OWASP security",
+      "Agent architectures, MCP & A2A, durable runtimes, evals, OWASP security, Spec-Driven Dev & AI-SDLC governance",
     description:
-      "Design and harden production agentic systems: deterministic workflows vs. autonomous loops, checkpointed HITL state machines, scaling 150+ MCP tools, calibrated LLM-as-a-Judge evals, and Zero-Trust sandboxing.",
+      "Design, harden, and operationalize production agentic systems and AI-first engineering orgs: deterministic workflows vs. autonomous loops, checkpointed HITL state machines, MCP/A2A scaling, calibrated evals, OWASP Zero-Trust sandboxing, Spec-Driven Development, Harness Engineering, DORA metrics, and regulated enterprise governance.",
     defaultLanguage: "architecture",
     corePillars: [
-      "Workflows vs. Autonomous Agents",
-      "MCP, A2A & Durable State",
-      "Production Evals & Economics",
-      "OWASP Agentic Security",
-    ],
-  },
-  {
-    id: "ai-sdlc",
-    name: "AI-SDLC",
-    shortName: "AI-SDLC",
-    emoji: "⚡",
-    theme: "amber",
-    isFlagship: true,
-    tagline:
-      "Spec-Driven Development, Harness Engineering, Agentic TDD, DORA metrics & org governance",
-    description:
-      "Lead engineering organizations in the AI era: Martin Fowler's SDD levels, OpenAPI contract-first parallel agents, ArchUnit/CI structural guards, DORA stability realities, and regulated enterprise AI governance.",
-    defaultLanguage: "spec",
-    corePillars: [
-      "DORA & AI-First Delivery",
-      "Spec-Driven Development (SDD)",
-      "Harness Engineering & TDD",
-      "Principal Governance & Strategy",
+      "Agent Patterns, MCP & Durable State",
+      "Production Evals & OWASP Security",
+      "Spec-Driven Dev & Harness Engineering",
+      "DORA Metrics & Principal AI Governance",
     ],
   },
   {

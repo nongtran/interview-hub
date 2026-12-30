@@ -88,8 +88,7 @@ export const JOURNEY_THEMES: Record<JourneyTheme, ThemeClasses> = {
 export const TRACK_THEME_MAP: Record<TrackId, JourneyTheme> = {
   "java-spring": "emerald",
   "system-design": "indigo",
-  "ai-agents": "violet",
-  "ai-sdlc": "amber",
+  "agentic-ai": "violet",
   fde: "rose",
   genai: "indigo",
   "design-patterns": "violet",

@@ -187,7 +187,7 @@ export const REFERENCE_WEBSITES: ReferenceWebsite[] = [
     id: "site-anthropic-agents",
     name: "Anthropic Engineering — Building Effective Agents & MCP",
     url: "https://www.anthropic.com/engineering/building-effective-agents",
-    pillar: "ai-agents",
+    pillar: "agentic-ai",
     tierRange: "Senior → Principal",
     category: "Foundational Agent Architecture",
     bestFor:
@@ -200,7 +200,7 @@ export const REFERENCE_WEBSITES: ReferenceWebsite[] = [
     id: "site-mcp-spec",
     name: "Model Context Protocol (MCP) Official Spec",
     url: "https://modelcontextprotocol.io/",
-    pillar: "ai-agents",
+    pillar: "agentic-ai",
     tierRange: "Senior → Principal",
     category: "Agent Protocol Engineering",
     bestFor:
@@ -212,7 +212,7 @@ export const REFERENCE_WEBSITES: ReferenceWebsite[] = [
     id: "site-langgraph",
     name: "LangGraph Documentation & Architecture Guides",
     url: "https://langchain-ai.github.io/langgraph/",
-    pillar: "ai-agents",
+    pillar: "agentic-ai",
     tierRange: "Senior → Staff",
     category: "Stateful Agent Runtimes",
     bestFor:
@@ -224,7 +224,7 @@ export const REFERENCE_WEBSITES: ReferenceWebsite[] = [
     id: "site-hamel-evals",
     name: "Hamel Husain — LLM & Agent Evals Field Guide",
     url: "https://hamel.dev/blog/posts/evals/",
-    pillar: "ai-agents",
+    pillar: "agentic-ai",
     tierRange: "Staff → Principal",
     category: "Production Evals & Error Analysis",
     bestFor:
@@ -236,7 +236,7 @@ export const REFERENCE_WEBSITES: ReferenceWebsite[] = [
     id: "site-openai-cookbook",
     name: "OpenAI Cookbook & Agents SDK",
     url: "https://cookbook.openai.com/",
-    pillar: "ai-agents",
+    pillar: "agentic-ai",
     tierRange: "Senior → Staff",
     category: "Evals, Handoffs & Guardrails",
     bestFor:
@@ -248,7 +248,7 @@ export const REFERENCE_WEBSITES: ReferenceWebsite[] = [
     id: "site-owasp-genai",
     name: "OWASP Top 10 for LLM & Agentic Applications",
     url: "https://genai.owasp.org/",
-    pillar: "ai-agents",
+    pillar: "agentic-ai",
     tierRange: "Staff → Principal",
     category: "Agentic Security & Governance",
     bestFor:
@@ -262,7 +262,7 @@ export const REFERENCE_WEBSITES: ReferenceWebsite[] = [
     id: "site-martin-fowler",
     name: "Martin Fowler — GenAI, Spec-Driven Dev & Architecture",
     url: "https://martinfowler.com/topics/generative-ai.html",
-    pillar: "ai-sdlc",
+    pillar: "agentic-ai",
     tierRange: "Staff → Principal",
     category: "AI-SDLC & Enterprise Architecture",
     bestFor:
@@ -275,7 +275,7 @@ export const REFERENCE_WEBSITES: ReferenceWebsite[] = [
     id: "site-thoughtworks",
     name: "Thoughtworks — AI-First Software Delivery & Tech Radar",
     url: "https://www.thoughtworks.com/radar",
-    pillar: "ai-sdlc",
+    pillar: "agentic-ai",
     tierRange: "Staff → Principal",
     category: "Enterprise AI-SDLC Strategy",
     bestFor:
@@ -287,7 +287,7 @@ export const REFERENCE_WEBSITES: ReferenceWebsite[] = [
     id: "site-dora",
     name: "DORA — State of AI-Assisted Software Development",
     url: "https://dora.dev/",
-    pillar: "ai-sdlc",
+    pillar: "agentic-ai",
     tierRange: "Senior → Principal",
     category: "Empirical Delivery Research",
     bestFor:
@@ -500,7 +500,7 @@ export const SEMINAL_WORKS: SeminalWork[] = [
     title: "ReAct: Synergizing Reasoning and Acting in Language Models",
     author: "Yao et al. (ICLR 2023)",
     kind: "Paper",
-    pillar: "ai-agents",
+    pillar: "agentic-ai",
     url: "https://arxiv.org/abs/2210.03629",
     whyStaffInterviewersCare:
       "The foundational paper behind modern tool-calling agents (interleaving Thought -> Action -> Observation to ground reasoning in external reality).",
@@ -515,7 +515,7 @@ export const SEMINAL_WORKS: SeminalWork[] = [
     title: "Model Context Protocol (MCP) Architecture & Spec",
     author: "Anthropic & Open Source Community",
     kind: "Specification",
-    pillar: "ai-agents",
+    pillar: "agentic-ai",
     url: "https://modelcontextprotocol.io/",
     whyStaffInterviewersCare:
       "Open standard decoupling agent runtimes from enterprise tools/data via JSON-RPC Tools, Resources, and Prompts.",
@@ -530,7 +530,7 @@ export const SEMINAL_WORKS: SeminalWork[] = [
     title: "DORA Report: State of AI-Assisted Software Development",
     author: "Google Cloud DORA Research Team",
     kind: "Report",
-    pillar: "ai-sdlc",
+    pillar: "agentic-ai",
     url: "https://dora.dev/",
     whyStaffInterviewersCare:
       "Empirical proof that AI amplifies organizational engineering maturity—giving you hard data for Principal AI-SDLC interviews.",
@@ -682,7 +682,7 @@ GC Choice           : G1GC (balanced throughput, ~50ms pause) vs Generational ZG
   {
     id: "cs-agent-decision",
     title: "AI Agent Architecture, MCP & Eval Decision Rubric",
-    pillar: "ai-agents",
+    pillar: "agentic-ai",
     tierLabel: "Staff → Principal",
     source: "Anthropic Engineering • MCP Spec • Hamel Husain",
     summary:
@@ -710,7 +710,7 @@ Eval Pyramid     : PR Code Assertions -> Offline Golden Trajectory (pass^3 + bin
   {
     id: "cs-aisdlc-sdd-dora",
     title: "AI-SDLC, Spec-Driven Development (SDD) & DORA Playbook",
-    pillar: "ai-sdlc",
+    pillar: "agentic-ai",
     tierLabel: "Staff → Principal",
     source: "Martin Fowler • Thoughtworks • DORA Report",
     summary:
@@ -809,7 +809,7 @@ export const STUDY_GUIDES: StudyGuideArticle[] = [
     title: "How to Pass AI Agent Interviews: Reliability Math, MCP & Evals",
     subtitle:
       "The 4 signals AI Staff interviewers listen for (and the hype traps that get candidates rejected)",
-    pillar: "ai-agents",
+    pillar: "agentic-ai",
     tierLabel: "Senior → Principal",
     source: "Synthesized from Anthropic Engineering & Hamel Husain",
     readMinutes: 5,
@@ -848,7 +848,7 @@ export const STUDY_GUIDES: StudyGuideArticle[] = [
     title: "Winning Principal RFC Defense & AI-SDLC Leadership Rounds",
     subtitle:
       "How to frame architectural disagreements, AI governance, and org-wide impact at L7+",
-    pillar: "ai-sdlc",
+    pillar: "agentic-ai",
     tierLabel: "Staff → Principal",
     source: "Synthesized from StaffEng, Martin Fowler & DORA",
     readMinutes: 5,

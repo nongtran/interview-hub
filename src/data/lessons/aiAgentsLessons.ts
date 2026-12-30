@@ -3,7 +3,8 @@ import type { Lesson } from "../lessons";
 export const AI_AGENTS_LESSONS: Lesson[] = [
   {
     id: "lesson-agent-patterns-workflows",
-    track: "ai-agents",
+    track: "agentic-ai",
+    category: "AI Agents & Runtimes",
     level: "intermediate",
     order: 1,
     title: "Workflows vs. Autonomous Agents & Core Agentic Design Patterns",
@@ -190,7 +191,8 @@ export async function runBoundedAgent(goal: string, budget: AgentBudget) {
   },
   {
     id: "lesson-agent-runtime-mcp-memory",
-    track: "ai-agents",
+    track: "agentic-ai",
+    category: "AI Agents & Runtimes",
     level: "advanced",
     order: 2,
     title: "Stateful Agent Runtimes, Memory & Protocols (MCP, A2A, LangGraph)",
@@ -378,7 +380,8 @@ server.tool(
   },
   {
     id: "lesson-agent-evals-observability",
-    track: "ai-agents",
+    track: "agentic-ai",
+    category: "AI Agents & Runtimes",
     level: "advanced",
     order: 3,
     title: "Production Agent Evals, Observability & Cost/Latency Engineering",
@@ -580,7 +583,8 @@ export async function gradeAgentCase(c: EvalCase): Promise<{ pass: boolean; reas
   },
   {
     id: "lesson-agent-security-sandboxing",
-    track: "ai-agents",
+    track: "agentic-ai",
+    category: "AI Agents & Runtimes",
     level: "advanced",
     order: 4,
     title: "Agentic Security, Sandboxing & Enterprise Governance (OWASP Top 10)",

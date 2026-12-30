@@ -3,9 +3,10 @@ import type { Lesson } from "../lessons";
 export const AI_SDLC_LESSONS: Lesson[] = [
   {
     id: "lesson-aisdlc-dora-aifsd",
-    track: "ai-sdlc",
+    track: "agentic-ai",
+    category: "AI-SDLC & Governance",
     level: "intermediate",
-    order: 1,
+    order: 5,
     title: "AI-First Software Delivery (AIFSD) & DORA Empirical Realities",
     subtitle:
       "Why AI amplifies engineering maturity, the speed-vs-stability paradox, and measuring real delivery ROI",
@@ -186,9 +187,10 @@ ORDER BY cfr_pct DESC;`,
   },
   {
     id: "lesson-aisdlc-spec-driven-dev",
-    track: "ai-sdlc",
+    track: "agentic-ai",
+    category: "AI-SDLC & Governance",
     level: "advanced",
-    order: 2,
+    order: 6,
     title: "Spec-Driven Development (SDD): Spec-First, Spec-Anchored & Spec-as-Source",
     subtitle:
       "Martin Fowler's SDD taxonomy, OpenAPI contract locks, and turning human intent into executable agent specs",
@@ -366,9 +368,10 @@ ORDER BY cfr_pct DESC;`,
   },
   {
     id: "lesson-aisdlc-harness-tdd-guardrails",
-    track: "ai-sdlc",
+    track: "agentic-ai",
+    category: "AI-SDLC & Governance",
     level: "advanced",
-    order: 3,
+    order: 7,
     title: "Context Engineering, Harness Engineering & Agentic TDD Guardrails",
     subtitle:
       "Repository memory, deterministic Red-Green-Refactor loops, ArchUnit fitness functions, and eliminating AI slop",
@@ -554,9 +557,10 @@ export default [
   },
   {
     id: "lesson-aisdlc-principal-leadership-governance",
-    track: "ai-sdlc",
+    track: "agentic-ai",
+    category: "AI-SDLC & Governance",
     level: "advanced",
-    order: 4,
+    order: 8,
     title: "Principal Engineering Leadership in the AI Era: Governance, Platform & Strategy",
     subtitle:
       "Org-wide AI rollout playbooks, security/IP governance, StaffEng archetypes, and defending architectural RFCs",

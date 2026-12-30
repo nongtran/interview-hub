@@ -79,7 +79,7 @@ export const CALIBRATION_QUESTIONS: CalibrationQuestion[] = [
   },
   {
     id: "cal-5",
-    track: "ai-agents",
+    track: "agentic-ai",
     tier: "senior",
     topic: "Workflows vs. Autonomous Agents",
     question:
@@ -96,7 +96,7 @@ export const CALIBRATION_QUESTIONS: CalibrationQuestion[] = [
   },
   {
     id: "cal-6",
-    track: "ai-agents",
+    track: "agentic-ai",
     tier: "principal",
     topic: "Agentic Security (OWASP)",
     question:
@@ -113,7 +113,7 @@ export const CALIBRATION_QUESTIONS: CalibrationQuestion[] = [
   },
   {
     id: "cal-7",
-    track: "ai-sdlc",
+    track: "agentic-ai",
     tier: "senior",
     topic: "DORA & AI-First Delivery",
     question:
@@ -130,7 +130,7 @@ export const CALIBRATION_QUESTIONS: CalibrationQuestion[] = [
   },
   {
     id: "cal-8",
-    track: "ai-sdlc",
+    track: "agentic-ai",
     tier: "staff",
     topic: "Spec-Driven & Harness Engineering",
     question:

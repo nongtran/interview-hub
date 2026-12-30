@@ -360,7 +360,7 @@ export function LearningPathView({
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Active Recall (Leitner SRS) → Core Journey Stage (Java/Spring,
-            System Design, AI Agents, AI-SDLC, FDE) → Live or Timed Mock
+            System Design, Agentic AI, FDE) → Live or Timed Mock
             Defense.
           </p>
         </div>
@@ -492,8 +492,8 @@ export function LearningPathView({
               3-Tier Engineering Mastery Roadmap (Senior L5 → Principal L7+)
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Each tier spans all 5 flagship pillars (Java &amp; Spring Boot,
-              System Design, AI Agents, AI-SDLC, FDE) with concrete
+              Each tier spans all 4 flagship pillars (Java &amp; Spring Boot,
+              System Design, Agentic AI, FDE) with concrete
               &ldquo;Can-Do&rdquo; interview outcomes.
             </p>
           </div>

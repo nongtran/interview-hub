@@ -44,7 +44,14 @@ export function loadSessions(): CompletedSession[] {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((session) => {
+      const track = String(session?.track ?? "");
+      if (track === "ai-agents" || track === "ai-sdlc") {
+        return { ...session, track: "agentic-ai" };
+      }
+      return session;
+    });
   } catch {
     return [];
   }

@@ -905,7 +905,7 @@ export const JOURNEYS: Journey[] = [
   // =========================================================================
   {
     id: "journey-agents-senior-patterns",
-    track: "ai-agents",
+    track: "agentic-ai",
     tier: "senior",
     tierLabel: "Senior L5",
     title: "Workflows vs. Autonomous Agents & Agentic RAG",
@@ -1053,7 +1053,7 @@ export const JOURNEYS: Journey[] = [
   },
   {
     id: "journey-agents-staff-mcp-evals",
-    track: "ai-agents",
+    track: "agentic-ai",
     tier: "staff",
     tierLabel: "Staff L6",
     title: "Stateful Runtimes, MCP Scaling & Production Agent Evals",
@@ -1201,7 +1201,7 @@ export const JOURNEYS: Journey[] = [
   },
   {
     id: "journey-agents-principal-security",
-    track: "ai-agents",
+    track: "agentic-ai",
     tier: "principal",
     tierLabel: "Principal L7+",
     title: "Agentic Security, Sandboxing & Zero-Trust Governance",
@@ -1336,7 +1336,7 @@ export const JOURNEYS: Journey[] = [
   // =========================================================================
   {
     id: "journey-aisdlc-senior-dora",
-    track: "ai-sdlc",
+    track: "agentic-ai",
     tier: "senior",
     tierLabel: "Senior L5",
     title: "AI-First Delivery (AIFSD) & DORA Metrics Reality",
@@ -1467,7 +1467,7 @@ export const JOURNEYS: Journey[] = [
   },
   {
     id: "journey-aisdlc-staff-sdd-harness",
-    track: "ai-sdlc",
+    track: "agentic-ai",
     tier: "staff",
     tierLabel: "Staff L6",
     title: "Spec-Driven Development, Harness Engineering & Agentic TDD",
@@ -1598,7 +1598,7 @@ export const JOURNEYS: Journey[] = [
   },
   {
     id: "journey-aisdlc-principal-governance",
-    track: "ai-sdlc",
+    track: "agentic-ai",
     tier: "principal",
     tierLabel: "Principal L7+",
     title: "Principal AI Governance, Platform Paved Roads & Org Strategy",
