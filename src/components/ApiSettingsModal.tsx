@@ -202,7 +202,10 @@ export function ApiSettingsModal({
                   type="url"
                   value={apiBaseUrl}
                   onChange={(e) => setApiBaseUrl(e.target.value)}
-                  placeholder={envApiBaseUrl || "https://your-app.vercel.app"}
+                  placeholder={
+                    envApiBaseUrl ||
+                    "https://caliber-interview-hub.your-subdomain.workers.dev"
+                  }
                   className="w-full rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
                 />
               </div>

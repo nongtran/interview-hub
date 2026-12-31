@@ -1,0 +1,20 @@
+# Local secrets for Cloudflare Workers (`wrangler dev`).
+# Copy to `.dev.vars` (gitignored) for local development.
+# In production, set these via `npx wrangler secret put <NAME>`.
+
+# Required for server-side AI Mock Interviews & Lesson Tutor
+GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
+
+# Optional: GitHub OAuth App (Callback URL: https://<your-domain>/api/auth/callback/github)
+GITHUB_CLIENT_ID=""
+GITHUB_CLIENT_SECRET=""
+
+# Optional: Google OAuth 2.0 Client (Callback URL: https://<your-domain>/api/auth/callback/google)
+GOOGLE_CLIENT_ID=""
+GOOGLE_CLIENT_SECRET=""
+
+# Recommended: random 32+ char salt used to hash client IPs for rate limiting
+IP_HASH_SALT="replace-with-a-random-secret-salt"
+
+# Optional: comma-separated list of allowed cross-origin frontends (e.g. GitHub Pages fallback)
+# CORS_ORIGIN="https://nongtran.github.io"

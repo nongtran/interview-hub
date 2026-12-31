@@ -4,6 +4,7 @@ import {
   BookOpen,
   Brain,
   CheckCircle2,
+  Cloud,
   Compass,
   Flame,
   GraduationCap,
@@ -22,6 +23,7 @@ import {
   VolumeX,
   Zap,
 } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 import { useProgress } from "../context/ProgressContext";
 import { FLAGSHIP_TRACKS } from "../data/curriculum";
 import { getLessonById } from "../data/lessons";
@@ -35,6 +37,7 @@ import type {
   SessionLaunchConfig,
   TrackId,
 } from "../types/interview";
+import { AccountModal } from "./AccountModal";
 import { ApiSettingsModal } from "./ApiSettingsModal";
 import { JourneyMap } from "./JourneyMap";
 import { LearningPathView } from "./LearningPathView";
@@ -45,11 +48,13 @@ import { ResourcesView } from "./ResourcesView";
 import { StageArena } from "./StageArena";
 
 export function AppShell() {
+  const { user, authNotice, clearAuthNotice, refreshAuth } = useAuth();
   const {
     progress,
     sessions,
     readiness,
     dueSrsCount,
+    syncStatus,
     claimQuest,
     toggleLessonCompleted,
     markLessonCompleted,
@@ -74,6 +79,7 @@ export function AppShell() {
     useState<SessionLaunchConfig | null>(null);
   const [hasActiveSession, setHasActiveSession] = useState(false);
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [aiMode, setAiMode] = useState<AiConnectionMode>(() =>
     getActiveAiMode()
   );
@@ -294,6 +300,40 @@ export function AppShell() {
             type="button"
             onClick={() => {
               sfx("click");
+              setAccountModalOpen(true);
+            }}
+            className="w-full py-2.5 px-3 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-950 text-xs font-extrabold text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800 flex items-center justify-between gap-2 cursor-pointer transition-colors"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              {user?.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.name}
+                  className="w-4 h-4 rounded-full object-cover shrink-0"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <Cloud className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span className="truncate">
+                {user ? user.name : "Sign in & Sync"}
+              </span>
+            </span>
+            <span className="px-1.5 py-0.5 rounded-md bg-white/90 dark:bg-slate-900 text-[10px] font-mono text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 shrink-0">
+              {user
+                ? syncStatus === "syncing"
+                  ? "SYNC"
+                  : syncStatus === "error"
+                    ? "ERR"
+                    : "D1"
+                : "FREE"}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              sfx("click");
               setAiSettingsOpen(true);
             }}
             className="w-full py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-extrabold text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2 cursor-pointer transition-colors"
@@ -392,6 +432,18 @@ export function AppShell() {
           </button>
           <button
             type="button"
+            onClick={() => setAccountModalOpen(true)}
+            className={`p-1.5 rounded-lg ${
+              user
+                ? "bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300"
+                : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+            }`}
+            aria-label="Open Cloud Account and Sync"
+          >
+            <Cloud className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
             onClick={() => setAiSettingsOpen(true)}
             className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
             aria-label="Open AI & Backup Settings"
@@ -405,6 +457,24 @@ export function AppShell() {
       {/* MAIN CONTENT WORKSPACE                                            */}
       {/* ================================================================= */}
       <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-10">
+        {authNotice && (
+          <div
+            className={`mb-4 rounded-xl px-4 py-2.5 text-xs font-bold flex items-center justify-between gap-2 border ${
+              authNotice.ok
+                ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
+                : "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
+            }`}
+          >
+            <span>{authNotice.message}</span>
+            <button
+              type="button"
+              onClick={clearAuthNotice}
+              className="px-2 py-0.5 rounded-md hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         {/* Desktop Sidebar Toggle Bar */}
         <div className="hidden lg:flex items-center justify-between gap-3 mb-5 pb-3 border-b border-slate-200/80 dark:border-slate-800">
           <div className="flex items-center gap-2 min-w-0">
@@ -813,7 +883,15 @@ export function AppShell() {
       <ApiSettingsModal
         open={aiSettingsOpen}
         onClose={() => setAiSettingsOpen(false)}
-        onSettingsChange={(updated) => setAiMode(getActiveAiMode(updated))}
+        onSettingsChange={(updated) => {
+          setAiMode(getActiveAiMode(updated));
+          void refreshAuth();
+        }}
+      />
+
+      <AccountModal
+        open={accountModalOpen}
+        onClose={() => setAccountModalOpen(false)}
       />
     </div>
   );

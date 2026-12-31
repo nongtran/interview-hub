@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import {
@@ -12,6 +13,12 @@ import {
 } from "../data/curriculum";
 import { JOURNEYS } from "../data/journeys";
 import { playSfx, type SfxType } from "../lib/sfx";
+import {
+  deleteCloudSession,
+  mergeCloudProgress,
+  pushCloudProgress,
+  upsertCloudSession,
+} from "../services/cloudClient";
 import {
   FLAGSHIP_TRACK_IDS,
   SECONDARY_TRACK_IDS,
@@ -28,6 +35,7 @@ import {
   loadSessions,
   saveSession as saveStoredSession,
 } from "../utils/storage";
+import { useAuth } from "./AuthContext";
 
 const PROGRESS_STORAGE_KEY = "caliber_progress_v2";
 const SESSIONS_STORAGE_KEY = "caliber_interview_sessions_v1";
@@ -313,11 +321,17 @@ interface CompleteStagePayload {
   scorePercent: number;
 }
 
+export type CloudSyncStatus = "local" | "syncing" | "synced" | "error";
+
 interface ProgressContextValue {
   progress: UserProgress;
   sessions: CompletedSession[];
   readiness: ReadinessSummary;
   dueSrsCount: number;
+  syncStatus: CloudSyncStatus;
+  lastSyncedAt: number | null;
+  syncError: string | null;
+  forceSyncNow: () => Promise<void>;
   completeStage: (payload: CompleteStagePayload) => void;
   toggleLessonCompleted: (lessonId: string) => void;
   markLessonCompleted: (lessonId: string) => void;
@@ -344,12 +358,69 @@ interface ProgressContextValue {
 const ProgressContext = createContext<ProgressContextValue | null>(null);
 
 export function ProgressProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
   const [progress, setProgress] = useState<UserProgress>(loadProgressFromStorage);
   const [sessions, setSessions] = useState<CompletedSession[]>(() =>
     typeof window !== "undefined" ? loadSessions() : []
   );
+  const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>("local");
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
-  // Sync dark mode class & persist progress
+  const hydratedUserIdRef = useRef<string | null>(null);
+  const skipNextPushRef = useRef(false);
+  const latestProgressRef = useRef(progress);
+  const latestSessionsRef = useRef(sessions);
+  latestProgressRef.current = progress;
+  latestSessionsRef.current = sessions;
+
+  // Initial merge when user signs in (merges local guest progress with D1 cloud state)
+  useEffect(() => {
+    if (!user) {
+      hydratedUserIdRef.current = null;
+      setSyncStatus("local");
+      setSyncError(null);
+      return;
+    }
+    if (hydratedUserIdRef.current === user.id) return;
+
+    let cancelled = false;
+    setSyncStatus("syncing");
+    setSyncError(null);
+
+    mergeCloudProgress(latestProgressRef.current, latestSessionsRef.current)
+      .then((merged) => {
+        if (cancelled || !merged) return;
+        hydratedUserIdRef.current = user.id;
+        skipNextPushRef.current = true;
+        const normalized = normalizeProgress(merged.progress);
+        setProgress(normalized);
+        setSessions(merged.sessions);
+        try {
+          window.localStorage.setItem(
+            SESSIONS_STORAGE_KEY,
+            JSON.stringify(merged.sessions)
+          );
+        } catch {
+          // Ignore storage quota issues
+        }
+        setLastSyncedAt(merged.updatedAt);
+        setSyncStatus("synced");
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setSyncStatus("error");
+        setSyncError(
+          err instanceof Error ? err.message : "Could not sync with cloud."
+        );
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  // Sync dark mode class & persist progress locally + debounced push to D1
   useEffect(() => {
     if (typeof document !== "undefined") {
       document.documentElement.classList.toggle(
@@ -369,7 +440,66 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Ignore storage quota issues
     }
-  }, [progress]);
+
+    if (!user || hydratedUserIdRef.current !== user.id) return;
+    if (skipNextPushRef.current) {
+      skipNextPushRef.current = false;
+      return;
+    }
+
+    setSyncStatus("syncing");
+    const timer = window.setTimeout(() => {
+      pushCloudProgress(progress)
+        .then((res) => {
+          setLastSyncedAt(res.updatedAt);
+          setSyncStatus("synced");
+          setSyncError(null);
+        })
+        .catch((err) => {
+          setSyncStatus("error");
+          setSyncError(
+            err instanceof Error ? err.message : "Failed to save to cloud."
+          );
+        });
+    }, 1200);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [progress, user]);
+
+  const forceSyncNow = useCallback(async () => {
+    if (!user) return;
+    setSyncStatus("syncing");
+    setSyncError(null);
+    try {
+      const merged = await mergeCloudProgress(
+        latestProgressRef.current,
+        latestSessionsRef.current
+      );
+      if (merged) {
+        hydratedUserIdRef.current = user.id;
+        skipNextPushRef.current = true;
+        setProgress(normalizeProgress(merged.progress));
+        setSessions(merged.sessions);
+        try {
+          window.localStorage.setItem(
+            SESSIONS_STORAGE_KEY,
+            JSON.stringify(merged.sessions)
+          );
+        } catch {
+          // Ignore storage quota issues
+        }
+        setLastSyncedAt(merged.updatedAt);
+      }
+      setSyncStatus("synced");
+    } catch (err) {
+      setSyncStatus("error");
+      setSyncError(
+        err instanceof Error ? err.message : "Manual cloud sync failed."
+      );
+    }
+  }, [user]);
 
   const applyActivity = useCallback(
     (
@@ -700,6 +830,11 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
     (session: CompletedSession) => {
       const updatedSessions = saveStoredSession(session);
       setSessions(updatedSessions);
+      if (user) {
+        upsertCloudSession(session).catch(() => {
+          setSyncStatus("error");
+        });
+      }
       applyActivity((prev) => {
         const xpEarned = 80;
         const nextDailyXp = prev.dailyXp + xpEarned;
@@ -720,12 +855,20 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
         };
       }, updatedSessions.length);
     },
-    [applyActivity]
+    [applyActivity, user]
   );
 
-  const deleteCompletedSession = useCallback((sessionId: string) => {
-    setSessions(deleteStoredSession(sessionId));
-  }, []);
+  const deleteCompletedSession = useCallback(
+    (sessionId: string) => {
+      setSessions(deleteStoredSession(sessionId));
+      if (user) {
+        deleteCloudSession(sessionId).catch(() => {
+          setSyncStatus("error");
+        });
+      }
+    },
+    [user]
+  );
 
   const updateSettings = useCallback(
     (partial: Partial<UserProgress["settings"]>) => {
@@ -873,6 +1016,10 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
       sessions,
       readiness,
       dueSrsCount,
+      syncStatus,
+      lastSyncedAt,
+      syncError,
+      forceSyncNow,
       completeStage,
       toggleLessonCompleted,
       markLessonCompleted,
@@ -896,6 +1043,10 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
       sessions,
       readiness,
       dueSrsCount,
+      syncStatus,
+      lastSyncedAt,
+      syncError,
+      forceSyncNow,
       completeStage,
       toggleLessonCompleted,
       markLessonCompleted,

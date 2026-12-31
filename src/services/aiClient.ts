@@ -94,7 +94,7 @@ export function getActiveAiMode(
   return "same-origin";
 }
 
-function getEffectiveApiBaseUrl(settings: AiClientSettings): string {
+export function getEffectiveApiBaseUrl(settings: AiClientSettings): string {
   return normalizeBaseUrl(settings.apiBaseUrl || getEnvApiBaseUrl());
 }
 
@@ -107,7 +107,7 @@ function getBrowserGeminiOptions(settings: AiClientSettings) {
 }
 
 const STATIC_HOST_GUIDANCE =
-  "No backend API was found on this host (for example, GitHub Pages). Open AI Settings in the top bar to add your Gemini API key or connect a Vercel backend URL.";
+  "No backend API was found on this host (for example, static GitHub Pages). Open AI Settings in the top bar to add your Gemini API key or connect a Cloudflare Workers backend URL.";
 
 async function postJsonApi<T>(path: string, body: unknown): Promise<T> {
   const settings = loadAiSettings();
@@ -118,6 +118,7 @@ async function postJsonApi<T>(path: string, body: unknown): Promise<T> {
   try {
     res = await fetch(url, {
       method: "POST",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
@@ -137,7 +138,7 @@ async function postJsonApi<T>(path: string, body: unknown): Promise<T> {
     throw new Error(`Unexpected response (${res.status}) from ${path}.`);
   }
 
-  const data = await res.json();
+  const data = (await res.json()) as { error?: string };
   if (!res.ok) {
     throw new Error(data.error || `Request failed (${res.status}).`);
   }
@@ -215,6 +216,7 @@ export async function requestInterviewStream(
   try {
     res = await fetch(url, {
       method: "POST",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(params),
     });
@@ -229,7 +231,7 @@ export async function requestInterviewStream(
   if (!res.ok) {
     const contentType = res.headers.get("content-type") || "";
     if (contentType.includes("application/json")) {
-      const errData = await res.json().catch(() => ({}));
+      const errData = (await res.json().catch(() => ({}))) as { error?: string };
       throw new Error(errData.error || "Failed to stream interviewer response.");
     }
     throw new Error(STATIC_HOST_GUIDANCE);
