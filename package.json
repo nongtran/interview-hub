@@ -1,5 +1,5 @@
 {
-  "name": "react-example",
+  "name": "interview-hub",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -14,8 +14,8 @@
     "lint": "tsc --noEmit",
     "test": "vitest run",
     "cf-typegen": "wrangler types",
-    "db:migrate:local": "wrangler d1 migrations apply caliber-db --local --yes",
-    "db:migrate:remote": "wrangler d1 migrations apply caliber-db --remote --yes",
+    "db:migrate:local": "wrangler d1 migrations apply caliber-db --local -y",
+    "db:migrate:remote": "wrangler d1 migrations apply caliber-db --remote -y",
     "deploy:cf": "npm run build && wrangler deploy"
   },
   "dependencies": {
